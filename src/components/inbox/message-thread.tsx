@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   Check,
   ArrowRightLeft,
+  Bot,
   CheckCheck,
   Clock3,
   Copy,
@@ -38,10 +39,17 @@ import {
 import type { ConversationDto, MessageDto, MessageMediaDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AudioPlayer } from "./audio-player";
-import { formatBytes, mediaLabel } from "./helpers";
+import { esNoSoportado, formatBytes, mediaLabel, NO_SOPORTADO } from "./helpers";
 import { ForwardDialog } from "./forward-dialog";
 import { LinkedText } from "./linked-text";
 import { QuoteBlock } from "./quote-block";
+import { emojiAlElegir, reaccionDelEquipo } from "@/lib/reacciones";
+import {
+  BotonReaccionar,
+  FilaReacciones,
+  ReaccionesBurbuja,
+  type AccionReaccion,
+} from "./reacciones";
 
 function StatusTicks({ status }: { status: MessageDto["status"] }) {
   const cls = "h-[13px] w-[13px]";
@@ -349,7 +357,8 @@ function GestosBurbuja({
  * línea discreta y centrada, no una burbuja. No se responde ni se reenvía.
  */
 function EventoHilo({ evento }: { evento: EventoHiloDto }) {
-  const Icono = evento.tipo === "etapa" ? ArrowRightLeft : UserRoundCheck;
+  const Icono =
+    evento.tipo === "etapa" ? ArrowRightLeft : evento.tipo === "vuelta" ? Bot : UserRoundCheck;
   return (
     <div data-evento-id={evento.id} className="my-2 flex justify-center px-2">
       <span className="inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-border bg-background/80 px-3 py-1 text-center text-[11.5px] text-text-2 shadow-sm">
@@ -383,8 +392,19 @@ export function MessageThread({
   notas = [],
   onBorrarNota,
   eventos = [],
+  onReact,
+  reaccionBloqueada = null,
+  onAskPlainText,
+  irA = null,
 }: {
+  /** 079 — Mensaje al que saltar (buscador de la Bandeja). `nonce` distingue dos saltos al mismo. */
+  irA?: { messageId: string; nonce: number } | null;
   messages: MessageDto[];
+  /**
+   * 074 — Escribe en la caja «¿Me lo puedes mandar en texto?» (sin enviarlo).
+   * Presente solo si se puede escribir texto libre (ventana abierta).
+   */
+  onAskPlainText?: () => void;
   /** 039: quién firma las citas del cliente. */
   contactName: string;
   /** 039: presente solo si el canal permite responder citando. */
@@ -397,6 +417,13 @@ export function MessageThread({
   onBorrarNota?: (n: NotaDto) => void;
   /** 054 — Cambios de etapa y traspaso, intercalados por hora. */
   eventos?: EventoHiloDto[];
+  /**
+   * 072 — Reaccionar como equipo (`""` quita). Devuelve el motivo si falló.
+   * Ausente si el canal no permite reaccionar desde aquí.
+   */
+  onReact?: (m: MessageDto, emoji: string) => Promise<string | null>;
+  /** 072 — Por qué no se puede reaccionar ahora (ventana cerrada), o null. */
+  reaccionBloqueada?: string | null;
 }) {
   const { t: tr } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -410,6 +437,23 @@ export function MessageThread({
   const [notice, setNotice] = useState<string | null>(null);
   const [resaltado, setResaltado] = useState<string | null>(null);
   const resaltadoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 072 — Si la reacción no sale (Meta, ventana), el motivo va en el aviso.
+  const reaccionar = (m: MessageDto, emoji: string) => {
+    void onReact?.(m, emoji).then((error) => {
+      if (error) setNotice(error);
+    });
+  };
+  /** 072 — La reacción de un mensaje, o undefined si no se le puede reaccionar. */
+  const accionReaccion = (m: MessageDto): AccionReaccion | undefined => {
+    if (!onReact || !m.reactable) return undefined;
+    const actual = reaccionDelEquipo(m.reactions);
+    return {
+      actual,
+      bloqueo: reaccionBloqueada,
+      onReact: (emoji) => reaccionar(m, emojiAlElegir(actual, emoji)),
+    };
+  };
 
   // 039: el clic en una cita lleva al original y lo resalta un momento.
   const irAlCitado = useCallback((id: string) => {
@@ -430,12 +474,43 @@ export function MessageThread({
     []
   );
 
+  // 079 — Saltar al mensaje que eligió el buscador. Espera a que el hilo lo
+  // traiga y deja un ancla: cargar notas o eventos no regresa al fondo; un
+  // mensaje nuevo, sí.
+  const anclaRef = useRef<{ messageId: string; largo: number } | null>(null);
+  const saltoHecho = useRef<number | null>(null);
+  useEffect(() => {
+    if (!irA || saltoHecho.current === irA.nonce) return;
+    if (!messages.some((m) => m.id === irA.messageId)) return;
+    saltoHecho.current = irA.nonce;
+    anclaRef.current = { messageId: irA.messageId, largo: messages.length };
+    setResaltado(irA.messageId);
+    if (resaltadoTimer.current) clearTimeout(resaltadoTimer.current);
+    resaltadoTimer.current = setTimeout(() => setResaltado(null), 2500);
+  }, [irA, messages]);
+
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    const ancla = anclaRef.current;
+    if (ancla && messages.length <= ancla.largo) {
+      const destino = el.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(ancla.messageId)}"]`);
+      if (destino) {
+        el.scrollTop +=
+          destino.getBoundingClientRect().top -
+          el.getBoundingClientRect().top -
+          el.clientHeight / 2 +
+          destino.offsetHeight / 2;
+        pegadoAbajo.current = false;
+        return;
+      }
+    }
+    anclaRef.current = null;
     el.scrollTop = el.scrollHeight;
     pegadoAbajo.current = true;
-  }, [messages.length, notas.length, eventos.length, notice]);
+    // Sin `resaltado`: el clic en una cita (039) también resalta, y no debe
+    // devolver el hilo al fondo.
+  }, [messages.length, notas.length, eventos.length, notice, irA?.nonce]);
 
   // Sin esto, una conversación corta con una foto quedaba en el primer
   // mensaje: al bajar al final todavía cabía todo (scroll 0) y, cuando la foto
@@ -458,7 +533,7 @@ export function MessageThread({
         const el = e.currentTarget;
         pegadoAbajo.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       }}
-      className="thread-bg flex flex-1 flex-col overflow-y-auto px-3 py-5 sm:px-[6%]"
+      className="flex flex-1 flex-col overflow-y-auto px-3 py-5 sm:px-[6%]"
     >
       <div ref={contenidoRef} className="flex shrink-0 flex-col gap-[3px]">
       {forwarding && (
@@ -487,6 +562,7 @@ export function MessageThread({
               : undefined
           }
           onCopied={(ok) => setNotice(ok ? tr("Texto copiado") : tr("No se pudo copiar el texto"))}
+          reaccion={accionReaccion(menuDe)}
         />
       )}
       {(() => {
@@ -517,7 +593,9 @@ export function MessageThread({
         const puedeCitar = Boolean(onReply && m.quotable);
         const puedeReenviar = Boolean(onForwarded && claseReenvio(m));
         const textoCopiable = m.media ? m.media.caption : m.text;
-        const tieneMenu = puedeCitar || puedeReenviar || Boolean(textoCopiable);
+        const reaccion = accionReaccion(m);
+        const tieneMenu =
+          puedeCitar || puedeReenviar || Boolean(textoCopiable) || Boolean(reaccion);
 
         return (
           <div key={m.id}>
@@ -577,6 +655,27 @@ export function MessageThread({
                   <span className="whitespace-pre-wrap break-words">
                     <LinkedText text={m.text} />
                   </span>
+                ) : esNoSoportado(m) ? (
+                  // 074 — Llegó, pero la plataforma no manda su contenido (o
+                  // no se guarda a propósito: puede traer datos del cliente).
+                  <span className="block" data-no-soportado>
+                    <span className="inline-flex items-start gap-1.5 text-text-2">
+                      <AlertTriangle
+                        className="mt-[2px] h-3.5 w-3.5 shrink-0 text-text-3"
+                        strokeWidth={1.7}
+                      />
+                      {NO_SOPORTADO}
+                    </span>
+                    {!out && onAskPlainText && (
+                      <button
+                        type="button"
+                        onClick={onAskPlainText}
+                        className="mt-1.5 flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-brand-ink hover:bg-subtle"
+                      >
+                        <Reply className="h-3.5 w-3.5" strokeWidth={1.7} /> Pedírselo en texto
+                      </button>
+                    )}
+                  </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 text-text-3">
                     <Paperclip className="h-3.5 w-3.5" strokeWidth={1.7} />
@@ -599,11 +698,32 @@ export function MessageThread({
                     >
                       <Smartphone className="h-3 w-3" strokeWidth={1.7} /> {tr(" Celular")}</span>
                   )}
+                  {m.editedAt && (
+                    <span
+                      className="text-[10px] italic text-text-3"
+                      title={`Editado a las ${bubbleTime(m.editedAt)}`}
+                      data-editado
+                    >
+                      Editado
+                    </span>
+                  )}
                   <span className="font-mono text-[10px] tracking-[0.04em] text-text-3">
                     {bubbleTime(m.createdAt, tr)}
                   </span>
                   {out && <StatusTicks status={m.status} />}
                 </span>
+                {m.editedAt && (
+                  // 074 — Lo que decía la primera vez: lo que el equipo pudo
+                  // haber leído y contestado.
+                  <details className="clear-both mt-1 text-[11.5px] leading-snug text-text-3" data-original>
+                    <summary className="cursor-pointer select-none hover:text-text-2">
+                      Ver el original
+                    </summary>
+                    <p className="mt-1 whitespace-pre-wrap break-words border-l-2 border-border pl-2">
+                      {m.originalText || "(sin texto)"}
+                    </p>
+                  </details>
+                )}
                 {out && m.status === "failed" && (
                   // El triángulo solo decía "algo falló". El motivo lo manda
                   // Meta y lo guardábamos sin enseñarlo nunca.
@@ -619,17 +739,36 @@ export function MessageThread({
                   </p>
                 )}
               </div>
+              {/* 072 — Las reacciones, pegadas bajo la burbuja. */}
+              <ReaccionesBurbuja
+                messageId={m.id}
+                reacciones={m.reactions ?? []}
+                out={out}
+                onQuitar={
+                  reaccion && !reaccionBloqueada && reaccion.actual
+                    ? () => reaccionar(m, "")
+                    : undefined
+                }
+              />
               </GestosBurbuja>
               {/* 059 · D5 — Con ratón, dos iconos al pasar por la burbuja. En
                   una pantalla táctil no se pintan: ahí se desliza o se
                   mantiene presionado (D6). */}
-              {(puedeCitar || puedeReenviar) && (
+              {(puedeCitar || puedeReenviar || reaccion) && (
                 <span
                   className={cn(
                     "hidden shrink-0 items-center [@media(hover:hover)]:flex",
                     out ? "flex-row-reverse" : "flex-row"
                   )}
                 >
+                  {reaccion && (
+                    <BotonReaccionar
+                      messageId={m.id}
+                      out={out}
+                      reaccion={reaccion}
+                      className={ICONO_ACCION}
+                    />
+                  )}
                   {puedeCitar && (
                     <button
                       type="button"
@@ -684,7 +823,8 @@ const ICONO_ACCION =
 
 /**
  * 059 · D6 — El menú de una burbuja al mantenerla presionada, abajo de la
- * pantalla: responder, reenviar y copiar el texto, según aplique.
+ * pantalla: responder, reenviar y copiar el texto, según aplique. 072: arriba,
+ * la fila de reacciones, como en WhatsApp.
  */
 function MenuMensaje({
   message,
@@ -692,12 +832,14 @@ function MenuMensaje({
   onReply,
   onForward,
   onCopied,
+  reaccion,
 }: {
   message: MessageDto;
   onClose: () => void;
   onReply?: () => void;
   onForward?: () => void;
   onCopied: (ok: boolean) => void;
+  reaccion?: AccionReaccion;
 }) {
   const { t: tr } = useI18n();
   const texto = message.media ? message.media.caption : message.text;
@@ -741,6 +883,11 @@ function MenuMensaje({
         className="fixed inset-x-0 bottom-0 rounded-t-2xl border-t bg-card p-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] text-card-foreground shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
+        {reaccion && (
+          <div className="border-b border-border px-1 pb-2 pt-1">
+            <FilaReacciones reaccion={reaccion} onElegido={onClose} />
+          </div>
+        )}
         {onReply && item(tr("Responder"), Reply, onReply)}
         {onForward && item(tr("Reenviar"), Forward, onForward)}
         {texto && item(tr("Copiar texto"), Copy, () => void copiar(texto))}

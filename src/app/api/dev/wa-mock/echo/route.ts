@@ -26,8 +26,10 @@ const schema = z.object({
   mimeType: z.string().optional(),
   caption: z.string().optional(),
   filename: z.string().optional(),
-  location: z.record(z.unknown()).optional(),
+  location: z.record(z.string(), z.unknown()).optional(),
   useMessagesKey: z.boolean().optional(),
+  // 074 — campos crudos del eco (`edit`…), tal cual los mandaría Meta.
+  extra: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function POST(req: Request) {

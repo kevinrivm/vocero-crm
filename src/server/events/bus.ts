@@ -26,6 +26,19 @@ export type SseEvent =
       type: "message.media";
       data: { conversationId: string; messageId: string; media: unknown };
     }
+  /** 074 — Un mensaje se editó (texto o pie): se pinta el nuevo y la marca. */
+  | {
+      type: "message.updated";
+      data: {
+        conversationId: string;
+        messageId: string;
+        text: string | null;
+        /** Pie nuevo si lo editado fue el de un adjunto; si no, null. */
+        caption: string | null;
+        editedAt: string;
+        originalText: string | null;
+      };
+    }
   | { type: "conversation.updated"; data: { conversation: unknown } }
   /** 026 — alguien del equipo eliminó la conversación: se quita de la bandeja. */
   | {
@@ -34,6 +47,11 @@ export type SseEvent =
     }
   /** 050 — una nota interna nueva o borrada: el hilo abierto la pinta o la quita. */
   | { type: "note.new"; data: { conversationId: string; note: unknown } }
+  /** 072 — Cambiaron las reacciones de un mensaje (del cliente o del equipo). */
+  | {
+      type: "reaction.updated";
+      data: { conversationId: string; messageId: string; reactions: unknown };
+    }
   | { type: "note.deleted"; data: { conversationId: string; noteId: string } }
   /** 015 — algo cambió en la agenda: la pantalla de Citas se refresca sola. */
   | { type: "booking.updated"; data: { bookingId: string } }

@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
   armarEvento,
+  capacidadesDelCrm,
   clasificarRespuesta,
   firmarCuerpo,
   CABECERA_DISPATCH,
@@ -18,6 +19,7 @@ import { leerConfigDespacho } from "@/server/brains/config";
 import type { FilaDespacho } from "@/server/dispatch/outbox";
 import { isWindowOpen, windowExpiresAt } from "@/server/inbox/window";
 import { windowMsFor } from "@/server/channels/capabilities";
+import { atencionHumanaPara } from "@/server/brains/atencion-humana";
 
 /**
  * 021 — Entrega de un despacho al cerebro: leer la ráfaga, armar el evento y
@@ -75,6 +77,7 @@ function paraEvento(m: {
           caption: m.caption,
           fileName: m.fileName,
           payload: m.payload,
+          assetId: m.assetId,
         }
       : null,
   };
@@ -243,6 +246,13 @@ export async function construirEvento(
     fila.messageIds ?? []
   );
 
+  // 076 — Si una persona atendió y la IA no ha vuelto a hablar desde entonces.
+  const humanAttention = await atencionHumanaPara(
+    fila.organizationId,
+    conv,
+    messages.map((m) => m.id)
+  );
+
   return armarEvento({
     dispatchId: fila.id,
     organization: org,
@@ -270,6 +280,9 @@ export async function construirEvento(
     messages,
     firstMessageAt: fila.firstMessageAt,
     lastMessageAt: fila.lastMessageAt,
+    capabilities: capacidadesDelCrm(),
+    relaunch: fila.relaunchCount,
+    humanAttention,
   });
 }
 

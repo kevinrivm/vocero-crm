@@ -15,16 +15,20 @@ import type {
   QuotedMessageDto,
 } from "@/lib/types";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/reacciones";
 import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
 import { ConversationList } from "./conversation-list";
+import { useFijar } from "./use-fijar";
+import { PinHeaderButton } from "./pin-toggle";
 import { MessageThread } from "./message-thread";
 import { Composer } from "./composer";
 import {
   EVENTO_ABRIR_CONVERSACION,
   setConversacionAbierta,
 } from "@/components/avisos-de-mensajes";
-import { citaDe } from "./helpers";
+import { citaDe, PEDIR_EN_TEXTO } from "./helpers";
+import { marcarBandejaMontada, publicarLista, unaALaVez } from "@/lib/lista-compartida";
 import { ContactPanel } from "./contact-panel";
 
 /**
@@ -73,6 +77,12 @@ export function InboxClient({
   const [pending, setPending] = useState<PendingOut[]>([]);
   // 039: el mensaje al que se está respondiendo citando.
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
+  // 074: texto sugerido para la caja (pedir en texto un mensaje no soportado).
+  const [draft, setDraft] = useState<{
+    conversationId: string;
+    text: string;
+    nonce: number;
+  } | null>(null);
   // Arranca cerrado: en pantallas angostas el panel de detalles es un cajón
   // ENCIMA del hilo, así que abrirlo por defecto taparía la conversación. El
   // efecto de abajo lo abre solo si de veras hay tres columnas de ancho.
@@ -113,7 +123,16 @@ export function InboxClient({
     const data = (await res.json()) as { conversations: ConversationDto[] };
     setConversations(data.conversations);
     lastFetchRef.current = new Date().toISOString();
+    // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
+    publicarLista(data.conversations);
   }, []);
+  // 070 — Chats fijados (de cada usuario).
+  const fijar = useFijar(conversations, setConversations, refetchConversations);
+
+  // 064 — Los eventos en vivo recargan la lista juntos: una ráfaga de
+  // mensajes es una petición, no una por evento, y nunca dos a la vez.
+  const refetchJunta = useMemo(() => unaALaVez(refetchConversations), [refetchConversations]);
+  useEffect(() => marcarBandejaMontada(), []);
 
   const refetchMessages = useCallback(async (conversationId: string) => {
     const res = await fetch(
@@ -159,6 +178,23 @@ export function InboxClient({
       });
     },
     [refetchMessages, refetchNotas, refetchEventos]
+  );
+
+  // 079 — Mensaje al que saltar, elegido en el buscador de la Bandeja.
+  const [salto, setSalto] = useState<{ conversationId: string; messageId: string; nonce: number } | null>(null);
+  const abrirMensaje = useCallback(
+    (r: { conversationId: string; messageId: string }) => {
+      setSalto({ conversationId: r.conversationId, messageId: r.messageId, nonce: Date.now() });
+      if (selectedIdRef.current !== r.conversationId) select(r.conversationId);
+    },
+    [select]
+  );
+  const elegirConversacion = useCallback(
+    (id: string) => {
+      setSalto(null);
+      select(id);
+    },
+    [select]
   );
 
   /** 026 — Saca una conversación eliminada de todo lo que esta pestaña recuerda. */
@@ -220,9 +256,36 @@ export function InboxClient({
           body: JSON.stringify({ markRead: true }),
         });
       }
-      void refetchConversations();
+      void refetchJunta();
       // Un entrante nuevo puede crear/mover el lead: refresca el panel.
       setDetailRev((v) => v + 1);
+    },
+    // 072 — Una reacción nueva (del cliente o de alguien del equipo).
+    onReactionUpdated: ({ conversationId, messageId, reactions }) => {
+      if (selectedIdRef.current !== conversationId) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId ? { ...m, reactions: reactions as ReaccionDto[] } : m
+        )
+      );
+    },
+    // 074 — El cliente (o el negocio desde el teléfono) editó un mensaje.
+    onMessageUpdated: ({ conversationId, messageId, text, caption, editedAt, originalText }) => {
+      void refetchJunta(); // la vista previa de la lista puede ser ese mensaje
+      if (selectedIdRef.current !== conversationId) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                text,
+                media: caption !== null && m.media ? { ...m.media, caption } : m.media,
+                editedAt,
+                originalText,
+              }
+            : m
+        )
+      );
     },
     onMessageMedia: ({ conversationId, messageId, media }) => {
       if (selectedIdRef.current !== conversationId) return;
@@ -247,7 +310,7 @@ export function InboxClient({
       );
     },
     onConversationUpdated: () => {
-      void refetchConversations();
+      void refetchJunta();
       // 054 — Cambió la etapa o la IA: el hilo pinta el evento en vivo.
       if (selectedIdRef.current) void refetchEventos(selectedIdRef.current);
       // El agente movió de etapa o cambió el handoff: refresca el panel en vivo.
@@ -258,11 +321,11 @@ export function InboxClient({
       // ya, sin esperar al refetch, para que nadie le escriba a un hilo que
       // no existe.
       quitarConversacion(conversationId);
-      void refetchConversations();
+      void refetchJunta();
     },
     onReconnect: () => {
       // Catch-up tras reconexión (contrato sse.md): refetch completo.
-      void refetchConversations();
+      void refetchJunta();
       if (selectedIdRef.current) {
         void refetchMessages(selectedIdRef.current);
         void refetchEventos(selectedIdRef.current);
@@ -279,6 +342,31 @@ export function InboxClient({
    * que cada pendiente se empareja con UN mensaje real (no por texto suelto:
    * mandar "hola" dos veces seguidas no debe borrar la segunda burbuja).
    */
+  // 072 — Reaccionar como equipo ("" la quita). Devuelve el motivo si falla.
+  const reaccionar = useCallback(
+    async (m: MessageDto, emoji: string): Promise<string | null> => {
+      const res = await fetch(
+        `/api/conversations/${m.conversationId}/messages/${m.id}/reaction`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ emoji }),
+        }
+      ).catch(() => null);
+      if (!res) return "Sin conexión con el servidor";
+      const data = (await res.json().catch(() => null)) as {
+        reactions?: ReaccionDto[];
+        error?: { message?: string };
+      } | null;
+      if (!res.ok) return data?.error?.message ?? "No se pudo enviar la reacción";
+      setMessages((prev) =>
+        prev.map((x) => (x.id === m.id ? { ...x, reactions: data?.reactions ?? [] } : x))
+      );
+      return null;
+    },
+    []
+  );
+
   const thread = useMemo(() => {
     const propios = pending.filter((p) => p.conversationId === selectedId);
     if (propios.length === 0) return messages;
@@ -374,7 +462,11 @@ export function InboxClient({
   );
 
   const patchConversation = useCallback(
-    async (patch: { aiEnabled?: boolean; reactivate?: boolean }) => {
+    async (patch: {
+      aiEnabled?: boolean;
+      reactivate?: boolean;
+      pauseFor?: "1h" | "manana" | "indefinida";
+    }) => {
       if (!selectedIdRef.current) return;
       await fetch(`/api/conversations/${selectedIdRef.current}`, {
         method: "PATCH",
@@ -422,12 +514,19 @@ export function InboxClient({
           selected && "max-md:hidden"
         )}
       >
+        {fijar.error && (
+          <p data-aviso-fijar role="status" className="border-b px-4 py-2.5 text-xs text-danger-text">
+            {fijar.error}
+          </p>
+        )}
         <ConversationList
           conversations={conversations}
           channels={channels}
           selectedId={selectedId}
-          onSelect={select}
+          onSelect={elegirConversacion}
+          onTogglePin={(c) => void fijar.toggle(c)}
           onSeeded={() => void refetchConversations()}
+          onOpenMessage={abrirMensaje}
         />
       </section>
 
@@ -484,6 +583,10 @@ export function InboxClient({
                   </p>
                 </div>
               </div>
+              <PinHeaderButton
+                pinned={Boolean(selected.pinnedAt)}
+                onToggle={() => void fijar.toggle(selected)}
+              />
               {!panelOpen && (
                 <button
                   onClick={() => togglePanel(true)}
@@ -505,6 +608,7 @@ export function InboxClient({
               onSend={sendText}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}
+              draft={draft?.conversationId === selected.id ? draft : null}
               onSent={() => {
                 if (selectedIdRef.current)
                   void refetchMessages(selectedIdRef.current);
@@ -529,6 +633,7 @@ export function InboxClient({
               }}
             >
               <MessageThread
+                irA={salto?.conversationId === selected.id ? salto : null}
                 messages={thread}
                 notas={notas}
                 eventos={eventos}
@@ -540,11 +645,27 @@ export function InboxClient({
                   if (res?.ok) setNotas((prev) => prev.filter((x) => x.id !== n.id));
                 }}
                 contactName={selected.contact.name}
+                // 072: reaccionar donde el canal lo permite, con la ventana
+                // estándar abierta (si no, los botones dicen por qué no).
+                onReact={canalReacciona(selected.channel) ? reaccionar : undefined}
+                reaccionBloqueada={selected.windowOpen ? null : MOTIVO_VENTANA_CERRADA}
                 // 039: citar solo donde el canal lo permite y se puede escribir
                 // texto libre (con la ventana cerrada solo salen plantillas).
                 onReply={
                   selected.composer.quoteReply && selected.windowOpen
                     ? setReplyTo
+                    : undefined
+                }
+                // 074: pedir en texto lo que no se puede mostrar; solo donde
+                // se puede escribir texto libre (ventana abierta).
+                onAskPlainText={
+                  selected.windowOpen
+                    ? () =>
+                        setDraft({
+                          conversationId: selected.id,
+                          text: PEDIR_EN_TEXTO,
+                          nonce: Date.now(),
+                        })
                     : undefined
                 }
                 conversations={conversations ?? []}
@@ -556,7 +677,7 @@ export function InboxClient({
             </Composer>
           </>
         ) : (
-          <div className="thread-bg flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center lg:tarjeta">
+          <div className="thread-bg flex flex-1 flex-col items-center justify-center gap-2 bg-chat px-6 text-center lg:tarjeta">
             <p className="font-serif text-[24px] italic leading-tight text-text-2">
               {tr("Elige una conversación para ver el hilo")}</p>
             <p className="kicker">{tr("Bandeja · tiempo real")}</p>
@@ -587,7 +708,12 @@ export function InboxClient({
       >
         {selected && (
           <div className="h-full w-[320px] max-xl:w-[min(320px,88vw)]">
+            {/* 068: `key` por conversación. Sin ella, el estado local (notas,
+                borrador de la ficha, confirmación de borrado) sobrevivía al
+                cambio de chat, y guardar en ese instante escribía las notas
+                del contacto anterior en el nuevo. */}
             <ContactPanel
+              key={selected.id}
               conversation={selected}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}

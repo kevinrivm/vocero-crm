@@ -25,17 +25,19 @@ export function SettingsNav({
   instagram = false,
   messenger = false,
   tiktok = false,
+  api = false,
 }: {
   agenda?: boolean;
   atribucion?: boolean;
   instagram?: boolean;
   messenger?: boolean;
   tiktok?: boolean;
+  api?: boolean;
 }) {
   const { t: tr } = useI18n();
 
   const pathname = usePathname();
-  const sections = settingsSections({ agenda, atribucion, instagram, messenger, tiktok });
+  const sections = settingsSections({ agenda, atribucion, instagram, messenger, tiktok, api });
   return (
     <nav
       aria-label={tr("Ajustes")}

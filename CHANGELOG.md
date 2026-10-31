@@ -5,26 +5,361 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
-## Fork pt-BR sobre 2.5.0 — 2026-10-25
+## Sin publicar
 
-Interfaz en español y portugués de Brasil. El propietario elige el idioma
-predeterminado en Ajustes → Marca y cada navegador puede elegir otro en el
-acceso o el menú. La primera renderización, ayuda, controles y formatos
-regionales usan la preferencia resuelta.
+### Idiomas de interfaz (fork pt-BR)
 
-### Actualizar este fork desde 2.1
+- Interfaz en español y portugués de Brasil, con idioma de la empresa y
+  preferencia del navegador. Se integran las funciones 061–066 de `main` 2.7.0,
+  incluyendo Apariencia, Cuenta de mensajes y conexión con Meta.
+- Los booleanos de la ficha conservan su tipo al editar «Sim/Não». Las empresas
+  nuevas reciben etapas en su idioma; las existentes conservan sus datos.
+- Traducciones de descripciones de canales y formato brasileño de teléfonos
+  solo en la presentación. Moneda, huso e idioma del agente son independientes.
 
-Construir la imagen desde este código para incluir las traducciones. Se integran
-las migraciones oficiales 0023–0025 (webhooks, respuestas rápidas y notas internas);
-el contenedor las aplica al arrancar. En desarrollo, ejecutar `pnpm db:migrate`.
-El selector de idioma sigue en el menú de cuenta del escritorio y en el cajón
-móvil. Apariencia, respuestas rápidas, filtros, grabación de voz, notificaciones
-y atajos incorporan su catálogo en portugués. Nea mantiene su versión propia 2.0.2.
+Construir desde esta rama para incluir los idiomas. Al actualizar desde 2.1,
+se aplican las migraciones oficiales 0023–0026; desde 2.5, solo la 0026. En
+local, ejecutar `pnpm db:migrate`. Nea mantiene su versión propia 2.0.2.
+La versión publicada la determina el mantenedor. Véase [Idiomas](docs/idiomas.md).
 
-Las instalaciones existentes conservan su idioma. Moneda, huso, datos guardados,
-plantillas de WhatsApp e idioma del agente permanecen independientes.
-La API de marca acepta locale opcional; clientes antiguos conservan el valor
-guardado. Véase [Idiomas](docs/idiomas.md).
+## 2.12.2 — 2026-12-02
+
+El MCP ya acepta apps que se presentan con la URL de su documento de
+metadatos como `client_id` (Client ID Metadata Document), como Muse de Meta.
+Antes, la pantalla de autorizar decía «Esta app no está registrada». Actualizar
+es redesplegar con la etiqueta `2.12.2`: sin migración ni variables nuevas.
+
+## 2.12.1 — 2026-11-29
+
+Ajustes → API ya no muestra «Application error» en las instancias con
+`API_V1=on`. Pasaba también con la imagen oficial: al compilar en Linux,
+Next 15.5.28 dejaba el componente de las llaves fuera de la página. Actualizar
+es redesplegar con la etiqueta `2.12.1`: sin migración ni variables nuevas.
+
+## 2.12.0 — 2026-11-24
+
+El agente contesta una vez por ráfaga y el cliente ve «escribiendo…» desde
+el inicio, y el buscador de la Bandeja encuentra también lo que se dijo en
+los mensajes. Actualizar es redesplegar con la etiqueta `2.12.0`: sin
+migración. La única variable nueva, `AGENT_COALESCE_LARGO_MS`, es opcional
+(8 s por defecto). Recomendado: bajar `AGENT_COALESCE_MS` a 3–4 s. Nea no
+tiene que cambiar.
+
+### Nuevo
+
+- **La espera de la ráfaga se adapta al mensaje** (spec 078). Antes de
+  mandarle el turno al agente, el CRM espera a que el cliente termine de
+  escribir. Ahora la espera la decide el último mensaje: tras un saludo, un
+  «ok», el texto de un anuncio, tres palabras o menos, una foto o un sticker
+  espera más (`AGENT_COALESCE_LARGO_MS`, 8 s por defecto), porque casi siempre
+  viene otro mensaje detrás; tras una pregunta o una frase completa, la
+  espera de siempre (`AGENT_COALESCE_MS`). Así el agente contesta una vez y
+  no dos. Con esto conviene bajar `AGENT_COALESCE_MS` a 3–4 s para que las
+  preguntas completas se contesten antes (el valor por defecto no cambia).
+- **«Escribiendo…» desde el inicio.** El cliente ve «escribiendo…» en cuanto
+  su mensaje llega a la cola del agente, no hasta que el agente empieza a
+  pensar: la espera ya no parece silencio. Solo en WhatsApp.
+- **Buscar dentro de los mensajes, como en WhatsApp** (spec 079). Desde 3
+  letras, el buscador de la Bandeja enseña debajo de «Chats» una sección
+  «Mensajes» con los que contienen lo buscado (texto o pie de foto, sin
+  importar acentos ni mayúsculas, los 30 más recientes) y la coincidencia
+  resaltada. Tocar uno abre la conversación centrada en ese mensaje. Sin
+  migración.
+
+## 2.11.0 — 2026-11-24
+
+La IA vuelve sola cuando el equipo deja de atender, y nadie se queda
+esperando a una persona sin que el equipo lo vea. Actualizar es redesplegar
+con la etiqueta `2.11.0`: la migración `0032_la_ia_vuelve_sola` se aplica
+sola al arrancar. Sin variables nuevas. En una instalación que actualiza,
+«Cuándo vuelve la IA» queda en «nunca» hasta que lo cambies en la pantalla
+Agente. Nea no tiene que cambiar: la nota `humanAttention` es opcional.
+
+### Nuevo
+
+- **La IA vuelve sola** (spec 076). Cuando una persona contesta o el agente
+  pasa la conversación a una persona, la IA ya no queda en pausa para
+  siempre: si el cliente vuelve a escribir y el equipo lleva N horas sin
+  escribirle, la IA retoma y el hilo dice «La IA volvió a atender (24 h sin
+  respuesta del equipo)». N se fija en la pantalla Agente («Cuándo vuelve la
+  IA»), en la API v1 y en el MCP (`reactivateAfterHours`, de 1 a 720; vacío =
+  nunca). Un negocio nuevo nace con 24 h; una instalación que actualiza queda
+  en «nunca» hasta que lo cambies. Nunca vuelve tras hostilidad, con el agente
+  apagado ni en el Laboratorio.
+- **Pausa con duración.** Al apagar la IA en el panel de la conversación
+  eliges 1 hora, hasta mañana (9:00 en la zona del negocio) o indefinida; al
+  vencer, la IA vuelve cuando el cliente escribe.
+- **El cerebro sabe que hubo una persona.** Al volver, el despacho trae
+  `humanAttention` con lo que el equipo y el cliente se dijeron mientras la IA
+  estaba en pausa, y anuncia `atencion_humana` en `capabilities`. Es opcional:
+  un cerebro que no lo lee funciona igual. **Migración
+  `0032_la_ia_vuelve_sola`** (se aplica sola al arrancar).
+- **Esperando a una persona** (spec 077). Nueva pestaña «Esperando» en la
+  Bandeja con los clientes que esperan a una persona (traspaso o IA en pausa,
+  su último mensaje sin respuesta y la ventana abierta), de quien más lleva a
+  quien menos, con «Espera · 12 min» en gris, ámbar (5 min) o rojo (15 min).
+  Arriba de cualquier pantalla, un cintillo dice cuántos esperan, y a los 15
+  minutos sale un aviso con sonido, una vez por espera. Cada persona elige en
+  Ajustes → Apariencia si ve el cintillo y el aviso, solo el aviso o nada, y
+  si suena. La API v1 trae `espera` en cada conversación y acepta
+  `?filter=esperando`; el MCP, `list_conversations` con `esperando: true`.
+  Sin migración.
+
+## 2.10.0 — 2026-11-24
+
+Las reacciones a los mensajes, todo lo que llega por Instagram, Messenger y
+TikTok, una sola respuesta del agente por ráfaga y una sesión que ya no se
+cae a la semana. Actualizar es redesplegar con la etiqueta `2.10.0`: las
+migraciones `0029_reacciones`, `0030_que_no_se_pierda_nada` y
+`0031_una_respuesta` se aplican solas al arrancar. La única variable nueva,
+`RED_DE_SEGURIDAD_MS`, es opcional. Nea no tiene que cambiar: un cerebro que
+no manda `dispatchId` funciona igual que antes.
+
+### Nuevo
+
+- **Reacciones a los mensajes** (spec 072). Las reacciones del cliente ya no
+  se descartan: se ven debajo de la burbuja, agrupadas por emoji, dicen quién
+  reaccionó y se actualizan en vivo. El equipo reacciona desde la Bandeja (la
+  carita junto a ↩ con el ratón, o el menú de mantener presionado en el
+  teléfono) y el cliente la ve en su app; otro emoji la reemplaza y tocar la
+  propia la quita. Funciona en WhatsApp y en Instagram y Messenger por
+  Zernio; con app propia de Meta y en TikTok no se puede reaccionar.
+  **Migración `0029_reacciones`** (se aplica sola al arrancar).
+- **Que no se pierda nada** (spec 074). Las fotos, videos, audios y archivos
+  de **Instagram, Messenger y TikTok** entran todos (antes, solo el texto o el
+  primer adjunto), por Meta directo y por Zernio, y se copian a `MEDIA_DIR` al
+  llegar: la URL que mandan caduca en horas. Un grupo de fotos despierta al
+  cerebro una sola vez, con todo en la ráfaga; el cerebro las baja por
+  `/api/bot/media/{mediaId}` con el id interno (`ma_…`). Tope por adjunto:
+  foto 10 MB, sticker 2 MB, lo demás 25 MB. Solo se bajan de un host de Meta
+  (Meta directo) o de un host público (Zernio), nunca de la red interna.
+- **Mensajes editados** en WhatsApp (coexistencia): la burbuja dice «Editado»
+  y «Ver el original» enseña lo que decía la primera vez. Llega en vivo y no
+  despierta al cerebro. **Migración `0030_que_no_se_pierda_nada`** (se aplica
+  sola al arrancar).
+- **Lo que la bandeja no sabe mostrar ya no se descarta** (tarjetas,
+  encuestas, pedidos, lo que la plataforma no entrega): queda como «Este
+  mensaje no se puede mostrar aquí. Revísalo desde el teléfono», sin guardar
+  su contenido, con un botón «Pedírselo en texto» que escribe la pregunta en
+  la caja sin enviarla.
+- **Una sola respuesta por ráfaga** (spec 075). Si el cliente vuelve a
+  escribir mientras el agente piensa, el agente contesta una sola vez, con
+  todo lo que el cliente dijo, en vez de mandar dos respuestas que se pisan.
+  El despacho anuncia `dispatch_superado` en `capabilities`, y un cerebro que
+  manda `dispatchId` y `dropIfSuperseded: true` en `POST /api/bot/messages`
+  recibe `409 dispatch_superado` cuando su turno ya quedó atrás. Es opcional:
+  un cerebro que no manda esos campos se comporta igual que antes.
+- **Nadie se queda sin respuesta** (spec 075). Una red de seguridad revisa
+  cada minuto los turnos que el cerebro recibió y nunca contestó: a los 10
+  minutos se los vuelve a mandar (con `relaunch: 1`, luego `2`) y, si siguen
+  sin respuesta, pasa la conversación a una persona con el motivo «El agente
+  no logró contestar», visible en la Bandeja y en el hilo. No relanza un
+  «gracias» o un 👍, ni con la IA en pausa, el agente apagado, fuera de la
+  ventana del canal o en el Laboratorio. **Migración `0031_una_respuesta`**
+  (se aplica sola al arrancar; lo entregado antes de actualizar no se
+  relanza). Variable opcional `RED_DE_SEGURIDAD_MS` (60000; `0` la apaga).
+
+### Arreglado
+
+- **La sesión ya no se cae a los 7 días aunque entres a diario** (spec 073).
+  El servidor alargaba la sesión en la base sin poder entregar la cookie
+  nueva, así que el navegador se quedaba con la caducidad del login y te
+  sacaba a la semana. Ahora el servidor la lee sin alargarla y la renueva el
+  navegador, con base y cookie juntas: al abrir la app, al volver a la
+  pestaña y cada hora. Sin migración ni variables nuevas.
+
+## 2.9.0 — 2026-11-23
+
+Cada persona fija sus chats importantes arriba de la Bandeja, y la simulación
+ya no pierde los traspasos lentos del cerebro. Actualizar es redesplegar con
+la etiqueta `2.9.0`: la migración `0028_fijar_chats` se aplica sola al
+arrancar. No hay variables nuevas y Nea no cambia.
+
+### Nuevo
+
+- **Fijar chats arriba de la Bandeja** (spec 070). Cada persona del equipo fija
+  hasta 3 conversaciones, que quedan arriba en cualquier pestaña y filtro, como
+  en WhatsApp. En escritorio, con la chincheta que aparece al pasar el mouse
+  por la fila; en el celular, desde la cabecera del chat abierto. Lo que fija
+  una persona no cambia la Bandeja de las demás. **Migración
+  `0028_fijar_chats`** (se aplica sola al arrancar).
+
+### Arreglado
+
+- **La simulación del MCP y el Laboratorio esperan a que el cerebro termine
+  su turno** (spec 071). Cerraban el turno 1.5 s después de la primera
+  respuesta, o en el acto si el cerebro traspasaba primero: un traspaso lento
+  se contaba en el turno siguiente y una despedida después del traspaso se
+  perdía. Ahora el turno se cierra tras 4 s sin novedades (cada mensaje,
+  traspaso, cambio de etapa o cita reinicia la espera), con tope de 20 s.
+
+## 2.8.0 — 2026-11-23
+
+La IA ya no habla encima de una persona, y Vocero se puede configurar desde
+Claude. Actualizar es redesplegar con la etiqueta `2.8.0`: la migración
+`0027_api_v1_mcp` se aplica sola al arrancar. La API v1 y el MCP quedan
+apagados hasta poner `API_V1=on`; sin esa variable todo queda como en la 2.7.
+Nea no cambia.
+
+### Nuevo
+
+- **API pública v1, MCP y conexión con Claude** (spec 069), detrás de
+  `API_V1=on` (apagada, toda la superficie responde 404). El dueño crea llaves
+  en Ajustes → API y MCP para n8n o scripts, o conecta Claude (claude.ai,
+  Claude Code) por OAuth para configurar y probar su agente desde la
+  conversación: `simulate_conversation` lo prueba sin WhatsApp con el cerebro
+  conectado. Guía en [docs/api-v1.md](docs/api-v1.md). **Migración
+  `0027_api_v1_mcp`** (se aplica sola al arrancar).
+
+### Arreglado
+
+- **La IA ya no habla encima de una persona** (spec 068). Contestar desde la
+  Bandeja (texto, adjunto, reenvío o plantilla) pausa la IA de esa
+  conversación igual que contestar desde el teléfono: antes, si el cliente
+  volvía a escribir, el cerebro le contestaba encima. Se devuelve con
+  «Reactivar» en el panel. El motivo ahora dice «Respondió una persona del
+  equipo».
+- **Una respuesta citando ya no se pierde por el `131009` de Meta**: se
+  reintenta una vez como texto simple y el hilo la guarda sin la cita.
+- **El panel del contacto ya no arrastra datos del chat anterior** al cambiar
+  de conversación (antes, guardar en ese instante podía escribir las notas de
+  un contacto en otro).
+
+## 2.7.0 — 2026-10-29
+
+Conectar el número con la ventana oficial de Meta. Actualizar es redesplegar con
+la etiqueta `2.7.0`: no hay migraciones. Las variables nuevas son opcionales y,
+sin ellas, todo queda como en la 2.6. Nea no cambia.
+
+### Nuevo
+
+- **«Conectar con Meta» en Ajustes → WhatsApp** (#187, spec 066). Abre el
+  Embedded Signup v4 de Meta (Facebook Login for Business) y deja el número
+  conectado sin pegar credenciales: canjea el `code`, comprueba que el número
+  sea de la WABA, lo registra si hace falta (PIN del dueño o uno generado que
+  se muestra una sola vez), guarda las credenciales cifradas y registra el
+  webhook en la Cuenta de WhatsApp y en la Cuenta de mensajes. Solo para
+  `owner`/`admin`. Sin coexistencia por ahora: si Meta la ofrece, se avisa y no
+  se guarda nada. Guía del panel en [`docs/embedded-signup.md`](docs/embedded-signup.md).
+- **Variables** `META_APP_ID` y `META_EMBEDDED_CONFIG_ID`, más `META_APP_SECRET`
+  de la misma app. Si falta cualquiera, el botón no aparece y queda el
+  formulario manual.
+
+### Arreglado
+
+- **El `#100/2388339` al suscribir la app en la Cuenta de WhatsApp ya no es
+  error** si la Cuenta de mensajes respondió bien (#187). Meta dejó de aceptar
+  `subscribed_apps` en la Cuenta de WhatsApp después del split; en la 2.6
+  guardar la conexión mostraba un aviso rojo aunque el webhook funcionara.
+
+## 2.6.1 — 2026-10-29
+
+Mantenimiento. Actualizar es redesplegar con la etiqueta `2.6.1`: no hay
+migraciones ni variables nuevas. Nea no cambia.
+
+### Seguridad
+
+- **zod 4 en la app** (#184). El zod 3 caía en GHSA-mrhx-c7xc-m3w5 (agotar
+  la memoria al validar colecciones grandes) y la rama 3.x no tiene parche. Era
+  el pendiente de la 2.5.3. Los mensajes de error por defecto de una petición
+  inválida (el `message` del 422) cambian de redacción.
+
+### Arreglado
+
+- **El build ya no depende de Google Fonts** (#183). Las seis familias viven
+  en el repo (`src/app/fonts`, licencia OFL) con `next/font/local`; antes un
+  hipo de la red de Google tumbaba el build. Quien construye desde el código
+  ya no necesita salida a internet para las fuentes.
+
+## 2.6.0 — 2026-10-29
+
+Plantillas que funcionan con el split de Meta de 2026, y las que creaste fuera
+de Vocero ya aparecen. Actualizar es redesplegar con la etiqueta `2.6.0`: la
+migración `0026` se aplica sola al arrancar y no hay variables nuevas. Nea no
+cambia. Sin más pasos, la instancia sigue igual que en la 2.5; para usar la
+Cuenta de mensajes, sigue
+[migrar.md](specs/065-cuenta-de-mensajes/migrar.md).
+
+### Nuevo
+
+- **La Cuenta de mensajes** (065). Desde 2026 Meta separa la cuenta de
+  WhatsApp (el número) de la Cuenta de mensajes (plantillas y pago).
+  - Ajustes → WhatsApp tiene un campo opcional para su ID. Si lo dejas vacío,
+    Vocero intenta encontrarla.
+  - Las plantillas se crean y se sincronizan ahí, y el webhook se registra en
+    las dos cuentas. Sin él, en las cuentas ya separadas los mensajes
+    entrantes podían no llegar.
+  - El aviso de estado de una plantilla llega por cualquiera de las dos.
+  - Al desconectar, se quita también de la Cuenta de mensajes.
+- **Sincronizar importa las plantillas creadas fuera de Vocero** (065):
+  `hello_world` y las del Administrador de WhatsApp. Solo las que Vocero sabe
+  enviar: cuerpo con variables, encabezado de texto fijo, pie y botones sin
+  variables. Las de encabezado con imagen, URL dinámica o autenticación se
+  quedan fuera. Recorre todas las páginas, no solo la primera.
+
+### Arreglado
+
+- **Crear una plantilla ya no falla con «Invalid parameter»** en una cuenta
+  partida (Meta responde `#100`/`2388339` en la cuenta de WhatsApp). Si aún
+  no guardaste la Cuenta de mensajes, el error dice dónde agregarla.
+
+## 2.5.3 — 2026-10-28
+
+Una versión de seguridad: **actualiza cuanto antes**. Actualizar es
+redesplegar con la etiqueta `2.5.3`: no hay migraciones ni variables nuevas.
+Nea no cambia. Si construyes desde el código, reconstruye la imagen (la base
+de Node también cambia).
+
+### Seguridad
+
+- **Next.js 15.5.28 y sharp 0.35.5** (#171). Cierran un RCE sin autenticación
+  en el optimizador de imágenes con SVG (CVE-2026-96889 /
+  GHSA-2464-fhr4-w9xw) y un DoS en Server Actions (GHSA-p3m5-59mp-jv5r).
+- **Node 22.23.4** como imagen base, fijada en las tres etapas del
+  `Dockerfile`. Cierra el fallo del decodificador Brotli (CVE-2026-111497) y
+  el resto de la tanda del 21-oct.
+- **drizzle-orm 0.45.4** (y drizzle-kit 0.31.11). Cierra la inyección SQL en
+  identificadores (CVE-2026-39356); el código de Vocero no la exponía.
+- **zod 4.6.7** dentro de better-auth (GHSA-mrhx-c7xc-m3w5). El zod 3 de la
+  app no tiene parche: sus arrays van detrás de sesión o de `BOT_API_KEY`, y
+  migrar a zod 4 irá aparte.
+
+Gracias a Denys (@revudev) por el PR.
+
+## 2.5.2 — 2026-10-27
+
+Una Bandeja rápida con muchos mensajes. Actualizar es redesplegar con la
+etiqueta `2.5.2`: no hay migraciones ni variables nuevas. Nea no cambia.
+
+### Arreglado
+
+- **La lista de conversaciones ya no se arrastra** (064). Con decenas de
+  miles de mensajes, la Bandeja tardaba segundos y saturaba Postgres.
+  - La vista previa del último mensaje usa el índice: de ~750 ms a ~2 ms con
+    40 000 mensajes y 300 conversaciones.
+  - Una ráfaga de mensajes recarga la lista una vez, no cuatro por mensaje:
+    10 mensajes seguidos pasan de 40 peticiones a 2–3. La Bandeja, el
+    contador del menú y Ctrl+K comparten la misma lista.
+
+## 2.5.1 — 2026-10-25
+
+Un retoque de interfaz. Actualizar es redesplegar con la etiqueta `2.5.1`: no
+hay migraciones ni variables nuevas. Nea no cambia.
+
+### Nuevo
+
+- **Fondo del chat con dibujos** (063), al estilo de WhatsApp pero propios:
+  40 dibujos en línea, en un mosaico que se repite sin costuras.
+  - Van en todos los temas, también en el propio, con un tono suave para el
+    modo claro y otro para el oscuro. Alto contraste va sin dibujos.
+  - Los dibujos son el fondo de la tarjeta del chat: se quedan quietos al
+    desplazar los mensajes y el compositor no los tapa. La pantalla de
+    «Elige una conversación» también los lleva.
+
+### Arreglado
+
+- El brillo de fondo de la pantalla vacía de la Bandeja ya se ve en la
+  computadora.
 
 ## 2.5.0 — 2026-10-24
 
