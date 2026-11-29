@@ -5,6 +5,13 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## 2.12.1 — 2026-11-29
+
+Ajustes → API ya no muestra «Application error» en las instancias con
+`API_V1=on`. Pasaba también con la imagen oficial: al compilar en Linux,
+Next 15.5.28 dejaba el componente de las llaves fuera de la página. Actualizar
+es redesplegar con la etiqueta `2.12.1`: sin migración ni variables nuevas.
+
 ## 2.12.0 — 2026-11-24
 
 El agente contesta una vez por ráfaga y el cliente ve «escribiendo…» desde
