@@ -1,6 +1,7 @@
 import { challengeValido, parsearScopes, recursoValido, redirectCoincide, urlDeRegreso, type OAuthScope } from "./nucleo";
 import type { NegocioOAuth } from "./puerta";
-import { clienteDe } from "./servidor";
+import { DocumentoClienteInvalido, esClienteUrl } from "./cliente-por-url";
+import { clienteDe, clienteDesdeUrl } from "./servidor";
 
 /**
  * Valida una petición de `/oauth/authorize` (la página y su POST comparten
@@ -28,7 +29,18 @@ export async function validarAutorizacion(
 ): Promise<ResultadoValidar> {
   const clientId = p.get("client_id");
   const redirectUri = p.get("redirect_uri");
-  const client = await clienteDe(negocio.id, clientId);
+  let client: Awaited<ReturnType<typeof clienteDe>>;
+  if (esClienteUrl(clientId)) {
+    // Client ID Metadata Document: la app se presenta con la URL de su documento.
+    try {
+      client = await clienteDesdeUrl(negocio.id, clientId);
+    } catch (err) {
+      const motivo = err instanceof DocumentoClienteInvalido ? err.message : "No se pudo leer el documento de la app";
+      return { ok: false, mostrar: `${motivo}. Vuelve a conectar desde la app.` };
+    }
+  } else {
+    client = await clienteDe(negocio.id, clientId);
+  }
   if (!client) {
     return { ok: false, mostrar: "Esta app no está registrada en este negocio. Vuelve a conectar desde la app." };
   }

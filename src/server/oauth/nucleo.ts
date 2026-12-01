@@ -157,6 +157,9 @@ export function metadatosServidor(origen: string) {
     token_endpoint_auth_methods_supported: ["none"],
     revocation_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
+    // Apps como Muse de Meta se presentan con la URL de su documento de
+    // metadatos en vez de registrarse (cliente-por-url.ts).
+    client_id_metadata_document_supported: true,
     service_documentation: `${origen}/settings/api/docs`,
   };
 }

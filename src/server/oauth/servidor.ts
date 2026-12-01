@@ -17,6 +17,11 @@ import {
   VIDA_REFRESCO_MS,
   type OAuthScope,
 } from "./nucleo";
+import { DocumentoClienteInvalido, documentoDeCliente, enCache, esClienteUrl, idLocalDeClienteUrl } from "./cliente-por-url";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+/** Descargas de documentos de cliente por hora y negocio (cada app nueva gasta una cada 5 min). */
+const DESCARGAS_CIMD_POR_HORA = 30;
 
 /**
  * 069 — Lo que el OAuth del MCP guarda y consulta.
@@ -40,7 +45,14 @@ export async function registrarCliente(organizationId: string, name: string, red
   return row!;
 }
 
+/**
+ * El cliente de este negocio por su `client_id`. Si el `client_id` es una URL
+ * (documento de metadatos), se busca su copia local: la crea o la pone al día
+ * `clienteDesdeUrl`, que solo llama la pantalla de autorizar. El token y la
+ * revocación no descargan nada.
+ */
 export async function clienteDe(organizationId: string, clientId: string | null | undefined) {
+  if (esClienteUrl(clientId)) clientId = idLocalDeClienteUrl(organizationId, clientId);
   if (!clientId || clientId.length > 64) return null;
   const [row] = await db()
     .select()
@@ -48,6 +60,33 @@ export async function clienteDe(organizationId: string, clientId: string | null 
     .where(scoped(schema.oauthClient.organizationId, organizationId, eq(schema.oauthClient.id, clientId)))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Un cliente cuyo `client_id` es una URL: descarga su documento (con caché),
+ * lo valida y deja su copia en este negocio con el nombre y las direcciones de
+ * regreso que publica HOY. Lanza `DocumentoClienteInvalido` con un mensaje
+ * para la persona si el documento no sirve.
+ */
+export async function clienteDesdeUrl(organizationId: string, url: string) {
+  // Cada URL nueva es una descarga hacia afuera: un tope por negocio evita que
+  // la pantalla de autorizar sirva para pedirle páginas a terceros en bucle.
+  if (!enCache(url)) {
+    const limite = checkRateLimit(`oauth_cimd:${organizationId}`, { windowMs: 3_600_000, max: DESCARGAS_CIMD_POR_HORA });
+    if (!limite.allowed) throw new DocumentoClienteInvalido("Demasiadas apps nuevas en este negocio; espera una hora");
+  }
+  const doc = await documentoDeCliente(url);
+  const [row] = await db()
+    .insert(schema.oauthClient)
+    .values({ id: idLocalDeClienteUrl(organizationId, url), organizationId, name: doc.nombre, redirectUris: doc.redirectUris })
+    .onConflictDoUpdate({
+      target: schema.oauthClient.id,
+      set: { name: doc.nombre, redirectUris: doc.redirectUris },
+      setWhere: eq(schema.oauthClient.organizationId, organizationId),
+    })
+    .returning();
+  if (!row || row.organizationId !== organizationId) throw new DocumentoClienteInvalido("No se pudo registrar la app");
+  return row;
 }
 
 /**
@@ -283,6 +322,7 @@ export async function refrescar(input: {
  * ese token. Un valor desconocido (o de otro negocio) no es error.
  */
 export async function revocarToken(organizationId: string, valor: string, clientId?: string | null): Promise<void> {
+  if (esClienteUrl(clientId)) clientId = idLocalDeClienteUrl(organizationId, clientId);
   for (const kind of ["refresh", "access"] as const) {
     const fila = await tokenDe(organizationId, valor, kind);
     if (!fila) continue;
