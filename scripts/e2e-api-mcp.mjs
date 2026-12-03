@@ -379,6 +379,66 @@ async function guion(cerebro, duena) {
   const tkM = await token({ grant_type: "authorization_code", client_id: cliente.client_id, code: codeM, redirect_uri: REDIRECT, code_verifier: verM });
   ok("un miembro concede leer y operar, nunca configurar", tkM.json?.scope === "read operate", JSON.stringify(tkM.json));
 
+  console.log("\n== 6b · client_id por URL (como se presenta Muse de Meta) ==");
+  // La app publica su documento de metadatos en su dominio; aquí lo sirve un
+  // servidor local (http de loopback solo vale con los mocks encendidos).
+  ok("los metadatos anuncian client_id por URL", servidor?.client_id_metadata_document_supported === true, JSON.stringify(servidor).slice(0, 200));
+  const { createServer } = await import("node:http");
+  const NOMBRE_CIMD = `Muse E2E ${RUN}`;
+  let docCimd = null;
+  const srv = createServer((req, res) => {
+    if (req.url?.startsWith("/oauth/client.json") && docCimd) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(docCimd));
+    } else {
+      res.writeHead(404);
+      res.end();
+    }
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const urlCimd = `http://127.0.0.1:${srv.address().port}/oauth/client.json`;
+  const camposCimd = (clientId) => ({ ...campos, client_id: clientId, state: `cimd-${RUN}` });
+  const autorizarCimd = async (clientId) => {
+    const f = new URLSearchParams(camposCimd(clientId));
+    f.append("decision", "permitir");
+    for (const p of ["read", "operate"]) f.append("permiso", p);
+    const res = await fetch(`${BASE}/api/oauth/authorize`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { origin: BASE, cookie: duena.cookie(), "content-type": "application/x-www-form-urlencoded" },
+      body: f.toString(),
+    });
+    return { status: res.status, code: new URL(res.headers.get("location") ?? "http://x/").searchParams.get("code") };
+  };
+  try {
+    docCimd = { client_id: "http://127.0.0.1:1/otra.json", client_name: NOMBRE_CIMD, redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" };
+    r = await duena(`/oauth/authorize?${new URLSearchParams(camposCimd(urlCimd))}`, { headers: { accept: "text/html" } });
+    ok("un documento que dice ser de otra URL no se acepta", !r.texto.includes("consentimiento-oauth") && r.texto.includes("otra dirección"), r.res.status);
+
+    // El fallo queda en caché unos segundos: el caso bueno usa otra URL.
+    const urlBuena = `${urlCimd}?v=${RUN}`;
+    docCimd = { client_id: urlBuena, client_name: NOMBRE_CIMD, redirect_uris: [REDIRECT], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" };
+    r = await duena(`/oauth/authorize?${new URLSearchParams(camposCimd(urlBuena))}`, { headers: { accept: "text/html" } });
+    ok("con client_id por URL se ve el consentimiento con el nombre del documento", r.res.status === 200 && r.texto.includes("consentimiento-oauth") && r.texto.includes(NOMBRE_CIMD), r.res.status);
+    r = await duena(`/oauth/authorize?${new URLSearchParams({ ...camposCimd(urlBuena), redirect_uri: "http://127.0.0.1:53999/otro" })}`, { headers: { accept: "text/html" } });
+    ok("un regreso que el documento no publica no se acepta", !r.texto.includes("consentimiento-oauth"), r.res.status);
+
+    const aC = await autorizarCimd(urlBuena);
+    tk = await token({ grant_type: "authorization_code", client_id: urlBuena, code: aC.code, redirect_uri: REDIRECT, code_verifier: verifier });
+    ok("Permitir + canje con el client_id por URL: token vat_", aC.status === 303 && /^vat_/.test(tk.json?.access_token ?? "") && tk.json?.scope === "read operate", JSON.stringify(tk.json).slice(0, 160));
+    ok("el token por URL abre la API", (await v1(tk.json?.access_token, "/me")).res.ok);
+    const rC = await token({ grant_type: "refresh_token", client_id: urlBuena, refresh_token: tk.json?.refresh_token ?? "x" });
+    ok("el refresco con client_id por URL rota el par", rC.status === 200 && /^vat_/.test(rC.json?.access_token ?? ""), JSON.stringify(rC.json).slice(0, 160));
+    const appsC = (await duena("/api/settings/oauth-apps")).json?.apps ?? [];
+    ok("Ajustes → Apps conectadas lista la app por URL", appsC.some((a) => a.clientName === NOMBRE_CIMD), JSON.stringify(appsC).slice(0, 300));
+    const filasC = await sql`SELECT id FROM oauth_client WHERE name = ${NOMBRE_CIMD}`;
+    ok("se guarda una sola copia local con id vcu_", filasC.length === 1 && filasC[0].id.startsWith("vcu_"), JSON.stringify(filasC));
+    const revC = await fetch(`${BASE}/api/oauth/revoke`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: rC.json?.refresh_token ?? "x", client_id: urlBuena }).toString() });
+    ok("revocar con el client_id por URL desconecta la app", revC.status === 200 && (await v1(rC.json?.access_token, "/me")).res.status === 401, `${revC.status}`);
+  } finally {
+    srv.close();
+  }
+
   console.log("\n== 2b · Revocar una llave ==");
   const lectId = lista.find((k) => k.name === `lectura ${RUN}`)?.id;
   r = await duena(`/api/settings/api-keys/${lectId}`, { method: "DELETE" });
