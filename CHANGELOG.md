@@ -5,6 +5,13 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## 2.12.2 — 2026-12-02
+
+El MCP ya acepta apps que se presentan con la URL de su documento de
+metadatos como `client_id` (Client ID Metadata Document), como Muse de Meta.
+Antes, la pantalla de autorizar decía «Esta app no está registrada». Actualizar
+es redesplegar con la etiqueta `2.12.2`: sin migración ni variables nuevas.
+
 ## 2.12.1 — 2026-11-29
 
 Ajustes → API ya no muestra «Application error» en las instancias con
