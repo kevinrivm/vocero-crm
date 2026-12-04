@@ -383,7 +383,7 @@ function ConnectForm({
         <div className="space-y-1.5">
           <Label htmlFor="messaging-account-id">
             {tr("ID de la Cuenta de mensajes")}{" "}
-            <span className="font-normal text-muted-foreground">{tr("(recomendado)")}</span>
+            <span className="font-normal text-muted-foreground">({tr("recomendado")})</span>
           </Label>
           <Input
             id="messaging-account-id"
@@ -512,8 +512,7 @@ function MessagingAccountNotice({ result }: { result: MessagingAccountRegistrati
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
-          {tr("Tu Cuenta de mensajes ya enruta sus webhooks a")}{" "}
-          <span className="text-foreground">{result.host}</span>{tr(". Se respeta.")}
+          {tr("Tu Cuenta de mensajes ya enruta sus webhooks a {v0}. Se respeta.", { v0: result.host })}
         </span>
       </p>
     );
