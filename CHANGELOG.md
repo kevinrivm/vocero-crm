@@ -5,6 +5,23 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## Sin publicar
+
+### Idiomas de interfaz (fork pt-BR)
+
+- Interfaz en español y portugués de Brasil, con idioma de la empresa y
+  preferencia del navegador. Se integran las funciones 061–066 de `main` 2.12.2,
+  incluyendo Apariencia, Cuenta de mensajes y conexión con Meta.
+- Los booleanos de la ficha conservan su tipo al editar «Sim/Não». Las empresas
+  nuevas reciben etapas en su idioma; las existentes conservan sus datos.
+- Traducciones de descripciones de canales y formato brasileño de teléfonos
+  solo en la presentación. Moneda, huso e idioma del agente son independientes.
+
+Construir desde esta rama para incluir los idiomas. Al actualizar desde 2.1,
+las migraciones oficiales pendientes se aplican al arrancar el contenedor. En
+desarrollo, ejecutar `pnpm db:migrate`. Nea mantiene su versión propia 2.0.2.
+La versión publicada la determina el mantenedor. Véase [Idiomas](docs/idiomas.md).
+
 ## 2.12.2 — 2026-12-02
 
 El MCP ya acepta apps que se presentan con la URL de su documento de
