@@ -103,6 +103,7 @@ describe("a qué organización va cada evento", () => {
       typeof import("@/server/webhooks/organizacion")
     >("@/server/webhooks/organizacion");
     expect(await real("meta_instagram", { object: "instagram", entry: [{ id: "IG1" }] }, b)).toBe("org_a");
+    expect(await real("meta_instagram_firmado", { object: "instagram", entry: [{ id: "IG1" }] }, b)).toBe("org_a");
     const pagina = {
       object: "page",
       entry: [{ id: "PAGE1", messaging: [{ sender: { id: "PSID" }, message: { mid: "m1", text: "hola" } }] }],
@@ -114,13 +115,13 @@ describe("a qué organización va cada evento", () => {
 });
 
 describe("recibirEvento: lo que hace la ruta tras validar", () => {
-  it("guarda, responde 200 y procesa fuera de la ruta", async () => {
+  it.each(["whatsapp", "meta_instagram_firmado"] as const)("guarda %s, responde 200 y procesa fuera de la ruta", async (fuente) => {
     resolverOrganizacion.mockResolvedValue("org_a");
     guardarEvento.mockResolvedValue({ id: "whe_1", nuevo: true });
-    const res = await recibirEvento("whatsapp", { entry: [] }, "{}", "webhook");
+    const res = await recibirEvento(fuente, { entry: [] }, "{}", "webhook");
     expect(res.status).toBe(200);
     expect(guardarEvento).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: "org_a", fuente: "whatsapp", rawBody: "{}" })
+      expect.objectContaining({ organizationId: "org_a", fuente, rawBody: "{}" })
     );
     expect(after).toHaveBeenCalledTimes(1);
     await after.mock.calls[0]![0]();
@@ -148,9 +149,9 @@ describe("recibirEvento: lo que hace la ruta tras validar", () => {
     expect(after).not.toHaveBeenCalled();
   });
 
-  it("sin organización no se guarda: se procesa como antes (la ingesta lo descarta con su aviso)", async () => {
+  it.each(["meta_instagram", "meta_instagram_firmado"] as const)("sin organización %s se procesa sin marca persistida", async (fuente) => {
     resolverOrganizacion.mockResolvedValue(null);
-    const res = await recibirEvento("meta_instagram", { entry: [] }, "{}", "ig");
+    const res = await recibirEvento(fuente, { entry: [] }, "{}", "ig");
     expect(res.status).toBe(200);
     expect(guardarEvento).not.toHaveBeenCalled();
     await after.mock.calls[0]![0]();

@@ -5,6 +5,8 @@ import {
   getInstagramCredentialsByAccountRef,
   getInstagramCredentialsByIgUserId,
 } from "@/server/instagram/credentials";
+import { ingerirEcoInstagram } from "@/server/instagram/echo";
+import { leerEcoMeta } from "@/server/instagram/eco-meta";
 import { zernioSentAtSeconds, type ZernioEvent } from "@/server/zernio";
 
 /**
@@ -124,7 +126,8 @@ type MetaIgPayload = {
 };
 
 export async function processMetaInstagramPayload(
-  payload: unknown
+  payload: unknown,
+  { firmaVerificada = false }: { firmaVerificada?: boolean } = {}
 ): Promise<void> {
   const body = payload as MetaIgPayload;
   if (body.object !== "instagram") return;
@@ -152,13 +155,8 @@ export async function processMetaInstagramPayload(
     }
 
     for (const m of entry.messaging ?? []) {
-      // Los echos son mensajes que el dueno mando desde la app de Instagram.
-      // Fuera del alcance del 014: se ignoran sin ruido.
-      if (m.message?.is_echo) continue;
-
-      const igsid = m.sender?.id;
       const mid = m.message?.mid;
-      if (!igsid || !mid) continue;
+      if (typeof mid !== "string" || !mid) continue;
 
       // 074: ya no solo texto. Un mensaje por texto y uno por adjunto, y lo
       // que Meta no entrega (`is_unsupported`) se guarda con su aviso.
@@ -173,6 +171,15 @@ export async function processMetaInstagramPayload(
         m.message?.is_unsupported === true
       );
       if (partes.length === 0) continue;
+
+      if (m.message?.is_echo) {
+        const eco = firmaVerificada ? leerEcoMeta(m, igUserId, entry.time) : null;
+        if (eco) await ingerirEcoInstagram({ organizationId: creds.organizationId, ...eco, mid, partes });
+        continue;
+      }
+
+      const igsid = m.sender?.id;
+      if (!igsid) continue;
 
       await ingerirPartes(
         {

@@ -20,6 +20,7 @@ import type { FilaDespacho } from "@/server/dispatch/outbox";
 import { isWindowOpen, windowExpiresAt } from "@/server/inbox/window";
 import { windowMsFor } from "@/server/channels/capabilities";
 import { atencionHumanaPara } from "@/server/brains/atencion-humana";
+import { fechaMensajeParaDespacho } from "@/server/brains/fecha-mensaje";
 
 /**
  * 021 — Entrega de un despacho al cerebro: leer la ráfaga, armar el evento y
@@ -105,9 +106,12 @@ function paraEvento(m: {
 export async function rafagaDe(
   organizationId: string,
   conversationId: string,
-  debidos: readonly string[] = []
+  debidos: readonly string[] = [],
+  canal?: string
 ): Promise<MensajeParaEvento[]> {
   const db = getDb();
+  const m = schema.message;
+  const fecha = fechaMensajeParaDespacho(canal);
   const filas = await db
     .select(columnasDelMensaje())
     .from(schema.message)
@@ -122,7 +126,7 @@ export async function rafagaDe(
         eq(schema.message.conversationId, conversationId)
       )
     )
-    .orderBy(desc(schema.message.createdAt))
+    .orderBy(desc(fecha))
     .limit(VENTANA_DE_MENSAJES);
 
   const ordenados = filas.slice().reverse();
@@ -140,6 +144,9 @@ export async function rafagaDe(
 
   // La comparación de horas se hace en Postgres, que guarda microsegundos: en
   // JS dos mensajes del mismo milisegundo no tienen orden.
+  const ultimaSalidaHumana = db.select({ fecha: sql`max(${fecha})` }).from(m).where(scoped(
+    m.organizationId, organizationId, eq(m.conversationId, conversationId), eq(m.direction, "out"), eq(m.aiGenerated, false)
+  ));
   const atrasados = await db
     .select(columnasDelMensaje())
     .from(schema.message)
@@ -155,13 +162,7 @@ export async function rafagaDe(
           eq(schema.message.conversationId, conversationId),
           eq(schema.message.direction, "in"),
           inArray(schema.message.id, faltan),
-          sql`${schema.message.createdAt} > coalesce((
-            select max(s.created_at) from message s
-            where s.organization_id = ${organizationId}
-              and s.conversation_id = ${conversationId}
-              and s.direction = 'out'
-              and s.ai_generated = false
-          ), '-infinity'::timestamp)`
+          sql`${m.createdAt} > coalesce((${ultimaSalidaHumana}), '-infinity'::timestamp)`
         )
       )
     )
@@ -243,7 +244,8 @@ export async function construirEvento(
   const messages = await rafagaDe(
     fila.organizationId,
     conv.id,
-    fila.messageIds ?? []
+    fila.messageIds ?? [],
+    conv.channel
   );
 
   // 076 — Si una persona atendió y la IA no ha vuelto a hablar desde entonces.

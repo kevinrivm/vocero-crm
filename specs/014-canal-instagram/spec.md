@@ -69,3 +69,38 @@ la ficha y el agente solo ven la mitad de sus conversaciones.
 Comentarios, historias, reacciones, automatizaciones de comentario-a-DM,
 adjuntos salientes e importación del historial previo. Mensajería de texto,
 entrante y saliente, es el alcance.
+
+## Coexistencia con la aplicación de Instagram
+
+**Carril**: ciclo completo. Cambia el tratamiento de los ecos del webhook de
+Meta directo. Ver [plan](plan.md) y [tareas](tasks.md).
+
+Una respuesta del negocio desde la aplicación de Instagram o Meta Business
+Suite debe aparecer como saliente en el hilo del destinatario. El equipo puede
+continuar desde la bandeja. Al guardar un eco nuevo de una persona, se pausa
+la IA con las reglas existentes de atención manual y se registra la hora del
+equipo. Un eco repetido no modifica el hilo ni el estado. Un eco de un envío
+ya registrado por Vocero conserva la clasificación del envío original.
+
+El eco actualiza la última actividad visible con una marca monotónica. La
+ventana de servicio y el contador de mensajes no leídos siguen dependiendo de
+los mensajes entrantes. Los adjuntos usan la representación y descarga ya
+admitidas por el canal. La llegada de un eco no encola un turno del cerebro.
+En el despacho y la nota de atención humana, un eco usa la hora del proveedor.
+La sincronización de la bandeja conserva la hora de inserción como cursor.
+
+La pausa conserva un traspaso previo o una pausa indefinida. Una llegada
+tardía anterior a una reactivación automática registrada no vuelve a pausar.
+Cuando un eco de un envío de Vocero llega antes de que Graph devuelva el ID, la
+bandeja muestra una sola copia con el origen correcto. Si una pausa se guarda
+antes de empezar un envío automático directo, la respuesta queda bloqueada.
+
+El alcance es la coexistencia de Meta directo con el despacho de Vocero. La
+firma HMAC habilita los efectos de los ecos sobre la conversación. El receptor
+acredita la firma antes de poner el evento en la cola. Las correcciones de
+identidad de cuenta y nombres de contacto tienen su propia revisión.
+
+El reporte de David Caro aporta el caso de coexistencia y la diferencia entre
+el MID del eco y el de Vocero. La pausa reutiliza la política compartida que
+introdujo la especificación 068. [Issue #60](https://github.com/kevinrivm/vocero-crm/issues/60) ·
+[PR #59](https://github.com/kevinrivm/vocero-crm/pull/59) · [PR #198](https://github.com/kevinrivm/vocero-crm/pull/198).

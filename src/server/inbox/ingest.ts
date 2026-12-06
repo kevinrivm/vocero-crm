@@ -206,7 +206,7 @@ export function mediaInputFrom(msg: WebhookMessage): MediaInput | null {
  * Crea el media_asset de un mensaje recién insertado y dispara la descarga en
  * segundo plano si hay binario. Jamás lanza hacia el webhook (FR-013).
  */
-async function attachMediaAsset(
+export async function attachMediaAsset(
   organizationId: string,
   messageId: string,
   media: MediaInput
@@ -232,7 +232,7 @@ async function attachMediaAsset(
     await db
       .update(schema.message)
       .set({ mediaAssetId: asset.id })
-      .where(eq(schema.message.id, messageId));
+      .where(and(eq(schema.message.organizationId, organizationId), eq(schema.message.id, messageId)));
     if (asset.fetchStatus === "pending") {
       // Descarga in-process, sin bloquear la ingesta; on-demand reintenta.
       // 044: al terminar se avisa a la bandeja, que pintó «descargando…».

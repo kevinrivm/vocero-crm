@@ -85,5 +85,10 @@ export async function POST(req: Request, { params }: Params) {
   // Un evento de Zernio se reparte por plataforma: esa API entrega TODAS las
   // cuentas de la llave por un solo webhook, asi que esta URL tambien puede
   // traer mensajes de la pagina de Facebook.
-  return recibirEvento(isMeta ? "meta_instagram" : "zernio", payload, rawBody, "ig");
+  // Esta procedencia la fija el receptor después de comprobar el HMAC; nunca
+  // viene del JSON y permanece fiable durante los reintentos del inbox.
+  const fuente = isMeta
+    ? env.META_APP_SECRET ? "meta_instagram_firmado" : "meta_instagram"
+    : "zernio";
+  return recibirEvento(fuente, payload, rawBody, "ig");
 }
