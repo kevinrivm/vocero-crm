@@ -13,7 +13,11 @@ export async function GET(req: Request) {
   const guard = mockGuard();
   if (guard) return guard;
   const e = aiMockEstado(new URL(req.url).searchParams);
-  return Response.json({ demoraMs: e.demoraMs, peticiones: e.peticiones });
+  return Response.json({
+    demoraMs: e.demoraMs,
+    juezSugerenciaNula: e.juezSugerenciaNula ?? false,
+    peticiones: e.peticiones,
+  });
 }
 
 export async function POST(req: Request) {

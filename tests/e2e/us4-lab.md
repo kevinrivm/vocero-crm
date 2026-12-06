@@ -46,3 +46,20 @@
 9. **036** Sin cerebro (app sin `BRAIN_DISPATCH_URL`): `POST /api/lab/runs` →
    409 `sin_cerebro`, no se crea ninguna corrida y `/lab` explica que hay que
    conectar un agente primero, con el enlace a la receta.
+
+## Que el score diga la verdad (#193, #211)
+
+Automatizado en `scripts/e2e-laboratorio.mjs` (`pnpm test:e2e:laboratorio`,
+configuración estándar de la 036).
+
+10. **#193** El juez manda `"sugerencia": null` (como Claude Haiku; en el mock,
+    `GET /api/dev/ai-mock/v1/chat/completions?juezSugerenciaNula=1`).
+    ✅ El caso queda amarillo, con su hallazgo y sin sugerencia; ninguno queda
+    `judge_failed` y el score lo cuenta.
+11. **#193** El cerebro le deja una ficha al contacto de prueba entre corridas.
+    ✅ En la corrida siguiente, `/api/bot/context` la trae vacía: cada caso
+    empieza con el contacto en blanco (ficha, notas, origen, pausa).
+12. **#211** A media corrida el cerebro rechaza los despachos (422).
+    ✅ Esos casos quedan «el agente no contestó» y cuentan como CERO: el score
+    baja (5 sin respuesta + 1 verde da 17, no 100). `judge_failed` sigue fuera
+    del denominador: ahí falló el juez, no el agente.
