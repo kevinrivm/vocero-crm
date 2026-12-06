@@ -225,14 +225,20 @@ export function InstagramClient() {
             <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="ig-user-id">ID de la cuenta de Instagram</Label>
+                  <Label htmlFor="ig-user-id">ID de la cuenta profesional</Label>
                   <Input
                     id="ig-user-id"
                     value={igUserId}
                     onChange={(e) => setIgUserId(e.target.value)}
                     placeholder="17841400000000000"
                     autoComplete="off"
+                    inputMode="numeric"
+                    aria-describedby="ig-user-id-ayuda"
                   />
+                  <p id="ig-user-id-ayuda" className="text-xs text-text-2">
+                    Usa el campo <code>user_id</code> de <code>/me?fields=user_id,username</code>.
+                    Es el identificador que aparece en <code>entry.id</code> del webhook.
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="ig-token">Token de acceso</Label>

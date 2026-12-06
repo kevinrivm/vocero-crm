@@ -45,6 +45,17 @@ la ficha y el agente solo ven la mitad de sus conversaciones.
   Instagram (Principio: sandbox duro).
 - **FR-108** `/api/bot/context` sigue aceptando y devolviendo `waIdentity` sin
   cambios de nombre: hay cerebros externos que dependen de él.
+- **FR-109** Ajustes valida la conexión directa a Meta con el `user_id` de
+  `GET /me?fields=user_id,username`, que identifica la cuenta profesional en
+  los webhooks. Solo guarda la conexión si ese ID coincide exactamente con el
+  ingresado. Acepta el perfil directo o el único perfil de `data` y rechaza
+  una respuesta ambigua o sin `user_id`. Si la plataforma devuelve el ID como
+  número, se usa su literal completo cuando el runtime lo expone. El formulario
+  indica qué campo usar al conectar o corregir una cuenta existente.
+  [Guía de Meta](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started).
+
+La corrección del identificador retoma el hallazgo y la propuesta de David Caro.
+[Issue #60](https://github.com/kevinrivm/vocero-crm/issues/60) · [PR #59](https://github.com/kevinrivm/vocero-crm/pull/59).
 
 ## Criterios de éxito
 

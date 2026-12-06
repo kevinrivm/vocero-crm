@@ -5,6 +5,7 @@ import {
   saveInstagramCredentials,
   tokenLast4,
 } from "@/server/instagram/credentials";
+import { verificarCuentaMeta } from "@/server/instagram/verificar-cuenta-meta";
 import {
   channelDisabledResponse,
   isChannelEnabled,
@@ -101,7 +102,7 @@ export const PUT = withAuth(async (session, req: Request) => {
       "Con una app propia de Meta hace falta el ID de la cuenta de Instagram"
     );
   }
-  const check = await verify({ token: data.token, igUserId: data.igUserId });
+  const check = await verificarCuentaMeta({ token: data.token, igUserId: data.igUserId });
   if (!check.ok) {
     return apiError(check.status, check.code, check.message);
   }
@@ -118,51 +119,3 @@ export const PUT = withAuth(async (session, req: Request) => {
 
   return Response.json({ ok: true, username: check.username ?? null });
 });
-
-type Check =
-  | { ok: true; username: string | null }
-  | { ok: false; status: number; code: string; message: string };
-
-/** Fuente Meta: el token tiene que ser de ESA cuenta de Instagram. */
-async function verify(data: { token: string; igUserId: string }): Promise<Check> {
-  const url = `${process.env.IG_GRAPH_BASE_URL ?? "https://graph.instagram.com"}/${
-    process.env.META_GRAPH_API_VERSION ?? "v25.0"
-  }/me?fields=id,username`;
-
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      headers: { Authorization: `Bearer ${data.token}` },
-    });
-  } catch {
-    return {
-      ok: false,
-      status: 503,
-      code: "platform_unavailable",
-      message: "No se pudo contactar la plataforma; intenta de nuevo",
-    };
-  }
-
-  if (!res.ok) {
-    return {
-      ok: false,
-      status: 422,
-      code: "invalid_token",
-      message: "El token de Instagram no es válido o no tiene permiso de mensajes",
-    };
-  }
-
-  const json = (await res.json().catch(() => null)) as {
-    id?: string;
-    username?: string;
-  } | null;
-  if (json?.id && json.id !== data.igUserId) {
-    return {
-      ok: false,
-      status: 422,
-      code: "id_mismatch",
-      message: `El IG_ID del token es ${json.id}, no ${data.igUserId}`,
-    };
-  }
-  return { ok: true, username: json?.username ?? null };
-}

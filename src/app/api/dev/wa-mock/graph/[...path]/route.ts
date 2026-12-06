@@ -207,11 +207,11 @@ export async function GET(req: Request, ctx: Params) {
     });
   }
 
-  // 074 — GET me?fields=id,username → la cuenta de Instagram del token, como
-  // `graph.instagram.com` (con IG_GRAPH_BASE_URL apuntando aquí). El IG_ID va
+  // 074 — GET me?fields=user_id,username → la cuenta de Instagram del token.
+  // `id` pertenece a la app y `user_id` a la cuenta profesional. El IG_ID va
   // en el propio token de prueba: `token-ig-<IG_ID>`.
   if (path.length === 1 && path[0] === "me" && token.startsWith("token-ig-")) {
-    return Response.json({ id: token.slice("token-ig-".length), username: "negocio.ig" });
+    return Response.json({ id: "28978600000000000", user_id: token.slice("token-ig-".length), username: "negocio.ig" });
   }
 
   // 066 — GET {wabaId}/phone_numbers → los números sembrados de esa WABA.
