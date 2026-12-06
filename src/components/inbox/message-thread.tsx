@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Ban,
   Check,
   ArrowRightLeft,
   Bot,
@@ -582,11 +583,14 @@ export function MessageThread({
         const grouped =
           !newDay && prev !== undefined && prev.direction === m.direction;
         const out = m.direction === "out";
+        // #196 — Quien lo mandó lo borró en WhatsApp: como allá, ni se
+        // enseña ni se cita, reenvía, copia o reacciona.
+        const borrado = Boolean(m.deletedAt);
         // 059 — Qué acciones tiene esta burbuja.
-        const puedeCitar = Boolean(onReply && m.quotable);
-        const puedeReenviar = Boolean(onForwarded && claseReenvio(m));
-        const textoCopiable = m.media ? m.media.caption : m.text;
-        const reaccion = accionReaccion(m);
+        const puedeCitar = Boolean(onReply && m.quotable) && !borrado;
+        const puedeReenviar = Boolean(onForwarded && claseReenvio(m)) && !borrado;
+        const textoCopiable = borrado ? null : m.media ? m.media.caption : m.text;
+        const reaccion = borrado ? undefined : accionReaccion(m);
         const tieneMenu =
           puedeCitar || puedeReenviar || Boolean(textoCopiable) || Boolean(reaccion);
 
@@ -627,7 +631,7 @@ export function MessageThread({
                   resaltado === m.id && "ring-2 ring-brand"
                 )}
               >
-                {m.replyTo && (
+                {m.replyTo && !borrado && (
                   <QuoteBlock
                     cita={m.replyTo}
                     contactName={contactName}
@@ -635,7 +639,15 @@ export function MessageThread({
                     className="mb-1.5"
                   />
                 )}
-                {m.media ? (
+                {borrado ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 italic text-text-3"
+                    data-eliminado
+                  >
+                    <Ban className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
+                    Este mensaje fue eliminado
+                  </span>
+                ) : m.media ? (
                   <span className="block">
                     <MediaBlock media={m.media} />
                     {m.media.caption && (
@@ -693,7 +705,7 @@ export function MessageThread({
                       <Smartphone className="h-3 w-3" strokeWidth={1.7} /> Celular
                     </span>
                   )}
-                  {m.editedAt && (
+                  {m.editedAt && !borrado && (
                     <span
                       className="text-[10px] italic text-text-3"
                       title={`Editado a las ${bubbleTime(m.editedAt)}`}
@@ -707,7 +719,21 @@ export function MessageThread({
                   </span>
                   {out && <StatusTicks status={m.status} />}
                 </span>
-                {m.editedAt && (
+                {borrado && (
+                  // #196 — El renglón se queda: el equipo pudo haberlo leído
+                  // y contestado, y puede volver a verlo.
+                  <details className="clear-both mt-1 text-[11.5px] leading-snug text-text-3" data-original-eliminado>
+                    <summary className="cursor-pointer select-none hover:text-text-2">
+                      Ver lo que decía
+                    </summary>
+                    <p className="mt-1 whitespace-pre-wrap break-words border-l-2 border-border pl-2">
+                      {m.media
+                        ? `${mediaLabel(m.type)}${m.media.caption ? ` — ${m.media.caption}` : ""}`
+                        : m.text || "(sin texto)"}
+                    </p>
+                  </details>
+                )}
+                {m.editedAt && !borrado && (
                   // 074 — Lo que decía la primera vez: lo que el equipo pudo
                   // haber leído y contestado.
                   <details className="clear-both mt-1 text-[11.5px] leading-snug text-text-3" data-original>

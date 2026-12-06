@@ -141,6 +141,7 @@ describe("074 · la URL de origen no sale a la bandeja", () => {
         replyToWaMessageId: null,
         editedAt: null,
         originalText: null,
+        deletedAt: null,
         waTimestamp: new Date("2026-11-24T10:00:00Z"),
         createdAt: new Date("2026-11-24T10:00:00Z"),
       },
@@ -164,6 +165,7 @@ describe("074 · la URL de origen no sale a la bandeja", () => {
     expect(JSON.stringify(dto)).not.toContain("cdninstagram");
     expect(dto.editedAt).toBeNull();
     expect(dto.originalText).toBeNull();
+    expect(dto.deletedAt).toBeNull();
   });
 });
 
@@ -233,8 +235,9 @@ describe("074 · los tipos de WhatsApp ya no se descartan", () => {
     expect(tipoDeEntrante("text")).toBe("normal");
     expect(tipoDeEntrante("interactive")).toBe("normal");
     expect(tipoDeEntrante("edit")).toBe("edicion");
+    expect(tipoDeEntrante("revoke")).toBe("borrado"); // #196
     expect(tipoDeEntrante("reaction")).toBe("reaccion");
-    for (const t of ["system", "request_welcome", "revoke", "ephemeral"]) {
+    for (const t of ["system", "request_welcome", "ephemeral"]) {
       expect(tipoDeEntrante(t)).toBe("ignorar");
     }
     for (const t of ["unsupported", "unknown", "order", "poll"]) {
