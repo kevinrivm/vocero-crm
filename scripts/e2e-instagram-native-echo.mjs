@@ -1,6 +1,6 @@
 /** E2E del webhook de Instagram por HTTP, con PostgreSQL local y Graph simulado. */
 import assert from "node:assert/strict";
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { setTimeout as esperar } from "node:timers/promises";
 import postgres from "postgres";
@@ -17,13 +17,14 @@ assert(secreto && tokenWebhook && llaveBot, "Faltan credenciales sintéticas de 
 
 const sql = postgres(db.toString(), { max: 4, onnotice() {}, connection: { TimeZone: "UTC" } });
 const cuenta = "17841400000000001";
-const cliente = `ig-e2e-${randomUUID()}`;
+const cliente = `570${Date.now()}${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
 const midPropio = `mid.${randomUUID()}`;
 const mediaVacia = { is_unsupported: true };
 let cookie = "";
 let envios = 0;
 let errorGraph;
 const despachos = [];
+const llamadasGraph = [];
 
 async function api(path, { body, headers = {}, method = "GET" } = {}) {
   const respuesta = await fetch(new URL(path, app), {
@@ -74,7 +75,7 @@ async function entregar(entrada) {
 }
 
 async function conversacion() {
-  const [fila] = await sql`select c.*,
+  const [fila] = await sql`select c.*, p.name as contact_name,
       c.last_team_out_at at time zone 'UTC' as last_team_out_utc,
       c.last_inbound_at at time zone 'UTC' as last_inbound_utc
     from conversation c join contact p on p.id = c.contact_id where p.wa_identity = ${`ig:${cliente}`}`;
@@ -88,9 +89,17 @@ const bot = (conversationId) => api("/api/bot/messages", {
 const servidor = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, graph);
+    llamadasGraph.push({ method: req.method, path: url.pathname, fields: url.searchParams.get("fields") });
     res.setHeader("content-type", "application/json");
     if (req.method === "GET" && url.pathname.endsWith("/me")) {
-      res.end(JSON.stringify({ id: cuenta, username: "equipo_sintetico" }));
+      assert(["id,username", "user_id,username"].includes(url.searchParams.get("fields")));
+      res.end(JSON.stringify({ id: cuenta, user_id: cuenta, username: "equipo_sintetico" }));
+      return;
+    }
+    if (req.method === "GET" && url.pathname.endsWith(`/${cliente}`)) {
+      assert.equal(url.searchParams.get("fields"), "name,username");
+      assert.equal(req.headers.authorization, "Bearer token-local-de-prueba");
+      res.end(JSON.stringify({ name: "Visitante sintético", username: "visitante_sintetico" }));
       return;
     }
     if (req.method === "POST" && url.pathname === brain.pathname) {
@@ -136,6 +145,9 @@ try {
   await entregar({ mid: `entrada-${cliente}`, texto: "Consulta de prueba" });
   const original = await conversacion();
   assert.equal(original.channel, "instagram");
+  assert(llamadasGraph.some((llamada) => llamada.method === "GET" && llamada.path.endsWith(`/${cliente}`)),
+    `No se consultó el perfil de ${cliente}; llamadas Graph: ${JSON.stringify(llamadasGraph)}`);
+  assert.equal(original.contact_name, "Visitante sintético");
   assert.equal(original.ai_enabled, true);
   const enviado = await bot(original.id);
   if (errorGraph) throw errorGraph;
