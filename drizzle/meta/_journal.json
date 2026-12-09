@@ -236,8 +236,15 @@
     {
       "idx": 33,
       "version": "7",
-      "when": 1796526695343,
-      "tag": "0033_los_mensajes_borrados",
+      "when": 1796788203987,
+      "tag": "0033_meta_app_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796840785571,
+      "tag": "0034_los_mensajes_borrados",
       "breakpoints": true
     }
   ]

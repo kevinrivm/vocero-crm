@@ -1,8 +1,37 @@
 # Guion E2E — 066: «Conectar con Meta» (Embedded Signup v4)
 
-> Automatizado en `scripts/e2e-embedded-signup.mjs` (31 checks):
-> `pnpm test:e2e:embedded-signup` con la app viva, el wa-mock encendido y
-> `META_APP_ID` + `META_EMBEDDED_CONFIG_ID` + `META_APP_SECRET` en el entorno.
+> Automatizado en `scripts/e2e-embedded-signup.mjs`:
+> `pnpm test:e2e:embedded-signup` con la app viva y el wa-mock encendido.
+> Con `META_APP_ID` + `META_EMBEDDED_CONFIG_ID` en el entorno corre solo las
+> partes 1 y 2 (32 checks, la app sale del entorno). Sin ellas corre además la
+> parte 0 de la 081 (57 checks): la app se guarda desde Ajustes.
+
+## Parte 0 — 081: la app de Meta desde Ajustes (sin app en el entorno)
+
+El wa-mock siembra una app (`app: { appId, secret, name }` en
+`POST /api/dev/wa-mock/embedded`), responde el token de app
+(`grant_type=client_credentials`) y `GET /{appId}` con su nombre; un App ID
+que empieza en 5 imita a Meta caído (503).
+
+1. `GET /api/settings/whatsapp/embedded` sin app.
+   ✅ 200 `ready:false`, `source:null`, con el dominio a pegar en Meta.
+   ✅ El alta (`POST`) responde 404.
+2. `PUT …/embedded/app` con un secreto que no es → 422 `meta_rechazo`, sin el
+   secreto en el error y sin guardar nada.
+3. App ID con letras → 422; app nueva sin secreto → 422 `falta_secreto`.
+4. App ID 5… (Meta caído) → 200 `verified:false` y la tarjeta ya tiene app.
+5. `DELETE` desde otro origen → 403; desde la instancia, la quita.
+6. En el navegador: sin app se ve el formulario (con el dominio) y no el
+   botón. Se llenan App ID, Configuration ID y clave y se guarda.
+   ✅ «App de Meta guardada y verificada», aparece «Conectar con Meta» con
+   el nombre de la app; el secreto no está en la página; `FB.init` usa el
+   App ID guardado.
+7. `GET`: `source:org`, los IDs guardados y solo los últimos 4 del secreto.
+8. Cambiar solo el Configuration ID sin mandar el secreto → 200.
+
+Las partes 1 y 2 corren con esa app (el canje usa el secreto guardado). Al
+final, `DELETE` la quita: la tarjeta vuelve a pedirla y el número sigue
+conectado.
 
 El wa-mock imita lo que Meta hace después del popup: canjea un `code` una sola
 vez (`oauth/access_token`, exige el secreto de la app), lista los números de

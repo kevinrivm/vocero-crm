@@ -52,6 +52,8 @@ const prefixes = {
   messageReaction: "rx",
   // 076 — la IA volvió sola a una conversación en pausa
   iaVuelta: "iav",
+  // 081 — la app de Meta de «Conectar con Meta», guardada en Ajustes
+  metaApp: "mapp",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

@@ -125,8 +125,8 @@ export function WhatsappWizard() {
         </div>
       )}
 
-      {/* 066 — La conexión oficial con Meta. Sin la app configurada en la
-          instancia no se dibuja y queda solo el alta manual de abajo. */}
+      {/* 066 — La conexión oficial con Meta. 081: sin app de Meta, la
+          tarjeta pide sus datos; el alta manual de abajo sigue igual. */}
       <EmbeddedSignup
         onConnected={(r) => {
           setRegistration({ result: r.webhook as WebhookRegistration, from: "embedded" });

@@ -179,16 +179,17 @@ export async function GET(req: Request, ctx: Params) {
   if (path.length === 2 && path[0] === "oauth" && path[1] === "access_token") {
     const params = new URL(req.url).searchParams;
     const code = params.get("code") ?? "";
+    const clientId = params.get("client_id") ?? "";
+    const clientSecret = params.get("client_secret") ?? "";
     const state = getWaMockState();
-    const secret = getEnv().META_APP_SECRET ?? "";
-    if (
-      !code ||
-      code.startsWith("es-invalido") ||
-      state.usedCodes.includes(code) ||
-      !params.get("client_id") ||
-      params.get("client_secret") !== secret
-    ) {
-      return Response.json(
+    const env = getEnv();
+    // 081 — el secreto vale si es el del entorno o el de una app sembrada.
+    const secretoValido =
+      Boolean(clientId) &&
+      (clientSecret === (env.META_APP_SECRET ?? "") ||
+        (Boolean(clientSecret) && state.apps[clientId]?.secret === clientSecret));
+    const oauthError = () =>
+      Response.json(
         {
           error: {
             message: "Invalid verification code format.",
@@ -199,12 +200,37 @@ export async function GET(req: Request, ctx: Params) {
         },
         { status: 400 }
       );
+
+    // 081 — Token de app (`grant_type=client_credentials`): lo que pide el
+    // CRM al guardar la app para comprobar App ID + secreto. Un App ID que
+    // empieza en 5 simula a Meta caído.
+    if (params.get("grant_type") === "client_credentials") {
+      if (clientId.startsWith("5")) {
+        return Response.json({ error: { message: "Service unavailable", code: 2 } }, { status: 503 });
+      }
+      const delEntorno =
+        clientId === (env.META_APP_ID ?? "") && clientSecret === (env.META_APP_SECRET ?? "");
+      const sembrada = Boolean(clientSecret) && state.apps[clientId]?.secret === clientSecret;
+      if (!delEntorno && !sembrada) return oauthError();
+      return Response.json({ access_token: `app-token-${clientId}`, token_type: "bearer" });
+    }
+
+    if (!code || code.startsWith("es-invalido") || state.usedCodes.includes(code) || !secretoValido) {
+      return oauthError();
     }
     state.usedCodes.push(code);
     return Response.json({
       access_token: `EAAG-embedded-${code}`,
       token_type: "bearer",
     });
+  }
+
+  // 081 — GET {appId}?fields=id,name con el token de app: el nombre de la app.
+  if (path.length === 1 && token.startsWith("app-token-")) {
+    const appId = token.slice("app-token-".length);
+    if (path[0] !== appId) return invalidTokenResponse();
+    const name = getWaMockState().apps[appId]?.name ?? "App del entorno";
+    return Response.json({ id: appId, name });
   }
 
   // 074 — GET me?fields=id,username → la cuenta de Instagram del token, como

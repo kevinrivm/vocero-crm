@@ -3,39 +3,46 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
 import { getEnv } from "@/lib/env";
 import { checkRateLimit } from "@/lib/rate-limit";
-import {
-  completarAltaEmbebida,
-  EmbeddedSignupError,
-  embeddedConfig,
-} from "@/server/whatsapp/embedded";
+import { completarAltaEmbebida, EmbeddedSignupError } from "@/server/whatsapp/embedded";
+import { resolverAppEmbebida } from "@/server/whatsapp/meta-app";
+import { dominioPublico, mismoOrigen } from "@/server/whatsapp/mismo-origen";
 
 /**
  * 066 — «Conectar con Meta» (Embedded Signup v4) en Ajustes → WhatsApp.
  *
- * GET  → si está disponible, si quien pregunta puede usarlo y, si puede, lo
- *        que necesita el SDK (App ID, Config ID y versión; nunca el secreto).
- * POST → termina el alta con el `code` y los IDs del evento de sesión. Solo
- *        quien configura la instancia y desde el mismo origen.
+ * GET  → 081: siempre 200. Si hay app (`ready`), de dónde sale (`source`:
+ *        `org` = guardada en Ajustes, `env` = variables del servidor), si
+ *        quien pregunta puede usarla y, si puede, lo que necesita el SDK y
+ *        la tarjeta (nunca el secreto: solo sus últimos 4, y solo de la
+ *        fila).
+ * POST → termina el alta con el `code` y los IDs del evento de sesión, con
+ *        la app de la organización. Sin app, 404. Solo quien configura la
+ *        instancia y desde el mismo origen.
  *
- * Sin `META_APP_ID` + `META_EMBEDDED_CONFIG_ID` + `META_APP_SECRET` todo
- * responde 404 (CA-1) y queda solo el alta manual.
+ * La app se guarda o se quita en `./app` (PUT/DELETE).
  */
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export const GET = withAuth(async (session) => {
-  const cfg = embeddedConfig();
-  if (!cfg.ready) return new Response(null, { status: 404 });
+  const { publica } = await resolverAppEmbebida(session.organizationId);
   const canManage = canConfigure(session.role);
-  if (!canManage) return Response.json({ ready: true, canManage }, { headers: NO_STORE });
+  if (!canManage) {
+    return Response.json({ ready: Boolean(publica), canManage }, { headers: NO_STORE });
+  }
   return Response.json(
     {
-      ready: true,
+      ready: Boolean(publica),
       canManage,
-      appId: cfg.appId,
-      configId: cfg.configId,
-      graphVersion: cfg.graphVersion,
+      source: publica?.source ?? null,
+      appId: publica?.appId ?? null,
+      configId: publica?.configId ?? null,
+      appName: publica?.appName ?? null,
+      secretLast4: publica?.secretLast4 ?? null,
+      verifiedAt: publica?.verifiedAt ?? null,
+      graphVersion: getEnv().META_GRAPH_API_VERSION,
+      publicDomain: dominioPublico(),
     },
     { headers: NO_STORE }
   );
@@ -51,7 +58,8 @@ const inputSchema = z.object({
 });
 
 export const POST = withAuth(async (session, req: Request) => {
-  if (!embeddedConfig().ready) return new Response(null, { status: 404 });
+  const { app } = await resolverAppEmbebida(session.organizationId);
+  if (!app) return new Response(null, { status: 404 });
   if (!canConfigure(session.role)) {
     return apiError(403, "forbidden", "Solo quien administra la cuenta puede conectar WhatsApp.");
   }
@@ -69,6 +77,7 @@ export const POST = withAuth(async (session, req: Request) => {
   try {
     const r = await completarAltaEmbebida({
       organizationId: session.organizationId,
+      app,
       ...body.data,
     });
     return Response.json({ connected: true, ...r }, { headers: NO_STORE });
@@ -83,19 +92,3 @@ export const POST = withAuth(async (session, req: Request) => {
     );
   }
 });
-
-/**
- * El popup se abre desde esta instancia y desde ningún otro sitio: el
- * `Origin` tiene que ser el de `APP_BASE_URL` o el host que atendió la
- * petición (detrás del proxy, `x-forwarded-host`).
- */
-function mismoOrigen(req: Request): boolean {
-  try {
-    const origin = new URL(req.headers.get("origin") ?? "");
-    if (origin.origin === new URL(getEnv().APP_BASE_URL).origin) return true;
-    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-    return Boolean(host) && origin.host === host;
-  } catch {
-    return false;
-  }
-}
