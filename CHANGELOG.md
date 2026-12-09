@@ -5,6 +5,35 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## 2.13.0 — 2026-12-09
+
+«Conectar con Meta» ya aparece siempre en Ajustes → WhatsApp y la app de Meta
+se configura ahí, sin tocar variables. Además, una tercera ruta de instalación
+para quien usa el conector de Hostinger. Actualizar es redesplegar con la
+etiqueta `2.13.0`: la migración `0033_meta_app_settings` se aplica sola al
+arrancar. Sin variables nuevas. Las instancias que ya tienen `META_APP_ID`,
+`META_EMBEDDED_CONFIG_ID` y `META_APP_SECRET` siguen igual.
+
+### Nuevo
+
+- **La app de Meta se configura desde Ajustes** (spec 081). Antes, la tarjeta
+  «Conectar con Meta» (Embedded Signup) solo se dibujaba si el entorno traía
+  las tres variables de la app, y quien desplegaba no veía el botón ni sabía
+  por qué. Ahora quien configura (dueño o administrador) siempre ve la
+  tarjeta: sin app, un formulario pide el App ID, el Configuration ID y la
+  clave secreta, con los dominios y las URI que hay que pegar en el panel de
+  Meta. Al guardar, el CRM le pregunta a Meta si el App ID y la clave son de
+  la misma app: si Meta los rechaza no se guardan; si Meta no responde, se
+  guardan y se avisa «sin verificar». La clave se guarda cifrada y solo se
+  muestran sus últimos 4. Lo guardado en Ajustes manda; sin nada guardado,
+  las variables del entorno son el respaldo. La firma del webhook sigue
+  usando `META_APP_SECRET` del entorno: la clave de Ajustes solo sirve para
+  conectar números.
+- **Ruta C: instalar con el conector de Hostinger** (spec 080). Un compose
+  autocontenido en `deploy/hostinger/docker-compose.yml` para levantar Vocero
+  en un VPS de Hostinger desde su conector, sin terminal. Se suma a las rutas
+  A (Coolify) y B (docker compose + Caddy); no las reemplaza.
+
 ## 2.12.2 — 2026-12-02
 
 El MCP ya acepta apps que se presentan con la URL de su documento de
