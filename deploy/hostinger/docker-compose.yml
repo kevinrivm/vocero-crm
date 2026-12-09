@@ -69,7 +69,7 @@ services:
         condition: service_completed_successfully
 
   app:
-    image: ghcr.io/kevinrivm/vocero-crm:2.12.2
+    image: ghcr.io/kevinrivm/vocero-crm:2.13.0
     restart: unless-stopped
     # Carga los secretos y le pasa la posta al entrypoint original de la
     # imagen (vocero-entrypoint.sh) con su CMD de siempre.
