@@ -1259,6 +1259,43 @@ export const aiCredentials = pgTable(
 );
 
 /* ============================================================
+ * 081 — La app de Meta de «Conectar con Meta» (Ajustes → WhatsApp)
+ * ============================================================ */
+
+/**
+ * La app de Meta con la que ESTA organización hace el Embedded Signup. Una
+ * fila por organización. App ID y Configuration ID en claro (viajan al
+ * navegador para `FB.init`/`FB.login`); el App Secret cifrado y hacia fuera
+ * solo `secret_last4`.
+ *
+ * Sin fila, `META_APP_ID` + `META_EMBEDDED_CONFIG_ID` + `META_APP_SECRET`
+ * del entorno son el respaldo; con fila, la fila manda. El secreto de aquí
+ * SOLO canjea el `code`: la firma de los webhooks sigue con el del entorno.
+ */
+export const metaAppSettings = pgTable(
+  "meta_app_settings",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    configId: text("config_id").notNull(),
+    secretCipher: text("secret_cipher").notNull(),
+    secretIv: text("secret_iv").notNull(),
+    secretTag: text("secret_tag").notNull(),
+    secretLast4: text("secret_last4").notNull(),
+    /** El nombre que dio Meta al verificar; null si no se pudo leer. */
+    appName: text("app_name"),
+    /** Cuándo Meta reconoció App ID + secreto; null = guardada sin verificar. */
+    verifiedAt: timestamp("verified_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("meta_app_settings_org_uq").on(t.organizationId)]
+);
+
+/* ============================================================
  * 021 — Despacho al cerebro
  * ============================================================ */
 

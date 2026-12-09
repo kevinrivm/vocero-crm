@@ -127,6 +127,12 @@ type WaMockState = {
   registrations: Record<string, string>;
   /** 066 — Los `code` que ya se canjearon (Meta los acepta una vez). */
   usedCodes: string[];
+  /**
+   * 081 — Apps de Meta sembradas por App ID (la que el dueño guarda en
+   * Ajustes): su secreto y su nombre. El canje acepta su secreto igual que
+   * el de `META_APP_SECRET`.
+   */
+  apps: Record<string, { secret: string; name: string }>;
   counter: number;
 };
 
@@ -145,6 +151,7 @@ function freshState(): WaMockState {
     wabaNumbers: {},
     registrations: {},
     usedCodes: [],
+    apps: {},
     // Arranca en la hora, no en 0: los ids del mock (`wamid.mock.N`) no
     // chocan con los de un arranque anterior sobre la misma base, que el CRM
     // descartaría como duplicados (idempotencia por wa_message_id).
@@ -164,6 +171,7 @@ export function getWaMockState(): WaMockState {
   globalForMock.__waMockState.wabaNumbers ??= {};
   globalForMock.__waMockState.registrations ??= {};
   globalForMock.__waMockState.usedCodes ??= [];
+  globalForMock.__waMockState.apps ??= {};
   return globalForMock.__waMockState;
 }
 

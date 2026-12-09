@@ -1,7 +1,4 @@
 import { randomInt } from "node:crypto";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
-import { getEnv } from "@/lib/env";
 import { graphRequest, MetaApiError } from "@/lib/meta/client";
 import { saveCredentials } from "@/server/whatsapp/credentials";
 import {
@@ -10,6 +7,8 @@ import {
   type WebhookRegistration,
 } from "@/server/whatsapp/connect";
 import { webhookUrl, webhookVerifyToken } from "@/server/whatsapp/webhook-url";
+import type { AppEmbebida } from "@/server/whatsapp/meta-app";
+import { oauthGet, urlOauth } from "@/server/whatsapp/meta-oauth";
 
 /**
  * 066 — «Conectar con Meta» (Embedded Signup v4), del lado del servidor.
@@ -25,16 +24,6 @@ import { webhookUrl, webhookVerifyToken } from "@/server/whatsapp/webhook-url";
  * las credenciales: la conexión anterior sigue como estaba.
  */
 
-/** Lo que necesita la instancia para ofrecer el botón (CA-1). */
-export function embeddedConfig() {
-  const env = getEnv();
-  const appId = env.META_APP_ID?.trim() ?? "";
-  const configId = env.META_EMBEDDED_CONFIG_ID?.trim() ?? "";
-  const secret = env.META_APP_SECRET?.trim() ?? "";
-  const ready = /^\d+$/.test(appId) && /^\d+$/.test(configId) && secret.length > 0;
-  return { ready, appId, configId, secret, graphVersion: env.META_GRAPH_API_VERSION };
-}
-
 export class EmbeddedSignupError extends Error {
   constructor(
     readonly code: string,
@@ -47,69 +36,22 @@ export class EmbeddedSignupError extends Error {
 }
 
 /**
- * Canje del código por el token del negocio. Meta exige los parámetros en la
- * query; se usa `node:https` y no `fetch` para que la URL (con el secreto)
- * no termine en las trazas de Next. Sin `redirect_uri`: el flujo del SDK de
- * JS no lo usa. Nunca se propaga la URL ni la respuesta.
+ * Canje del código por el token del negocio, con la app que resolvió la
+ * organización (081: la guardada en Ajustes o, sin ella, la del entorno).
+ * Sin `redirect_uri`: el flujo del SDK de JS no lo usa. Nunca se propaga la
+ * URL ni la respuesta (ver `meta-oauth.ts`).
  */
-export async function canjearCodigo(code: string): Promise<string> {
-  const cfg = embeddedConfig();
-  const env = getEnv();
-  const url = new URL(`${env.META_GRAPH_BASE_URL}/${cfg.graphVersion}/oauth/access_token`);
-  url.search = new URLSearchParams({
-    client_id: cfg.appId,
-    client_secret: cfg.secret,
-    code,
-  }).toString();
-  try {
-    const token = await oauthGet(url);
-    if (token) return token;
-  } catch {
-    // cae abajo
-  }
+export async function canjearCodigo(code: string, app: AppEmbebida): Promise<string> {
+  const r = await oauthGet(
+    urlOauth({ client_id: app.appId, client_secret: app.secret, code })
+  );
+  if (r.accessToken) return r.accessToken;
   throw new EmbeddedSignupError(
     "exchange_failed",
-    "Meta no pudo completar la autorización. Revisa que META_APP_ID, META_APP_SECRET y la configuración de Embedded Signup sean de la misma app y vuelve a conectar."
+    app.source === "org"
+      ? "Meta no pudo completar la autorización. Revisa en Ajustes → WhatsApp que el App ID, la clave secreta y el Configuration ID sean de la misma app y vuelve a conectar."
+      : "Meta no pudo completar la autorización. Revisa que META_APP_ID, META_APP_SECRET y la configuración de Embedded Signup sean de la misma app y vuelve a conectar."
   );
-}
-
-function oauthGet(url: URL): Promise<string | null> {
-  // http solo hacia el wa-mock local, nunca en producción.
-  const local =
-    url.protocol === "http:" &&
-    process.env.NODE_ENV !== "production" &&
-    ["localhost", "127.0.0.1"].includes(url.hostname);
-  if (url.protocol !== "https:" && !local) {
-    return Promise.reject(new Error("transporte no permitido"));
-  }
-  const send = url.protocol === "https:" ? httpsRequest : httpRequest;
-  return new Promise((resolve, reject) => {
-    const req = send(
-      url,
-      { method: "GET", timeout: 15_000, headers: { Accept: "application/json" } },
-      (res) => {
-        let raw = "";
-        res.setEncoding("utf8");
-        res.on("data", (c: string) => {
-          raw += c;
-          if (raw.length > 131_072) req.destroy();
-        });
-        res.on("error", () => reject(new Error("fallo")));
-        res.on("end", () => {
-          try {
-            if (res.statusCode !== 200) return resolve(null);
-            const v = JSON.parse(raw) as { access_token?: unknown };
-            resolve(typeof v.access_token === "string" && v.access_token ? v.access_token : null);
-          } catch {
-            resolve(null);
-          }
-        });
-      }
-    );
-    req.on("timeout", () => req.destroy(new Error("timeout")));
-    req.on("error", () => reject(new Error("fallo")));
-    req.end();
-  });
 }
 
 export type NumeroDeLaWaba = {
@@ -252,13 +194,15 @@ export type ResultadoAlta = {
 
 export async function completarAltaEmbebida(input: {
   organizationId: string;
+  /** La app de la organización (081), ya resuelta por la ruta. */
+  app: AppEmbebida;
   code: string;
   wabaId: string;
   phoneNumberId: string | null;
   /** El PIN que ya tenía el número; sin él, se genera uno. */
   pin: string | null;
 }): Promise<ResultadoAlta> {
-  const token = await canjearCodigo(input.code);
+  const token = await canjearCodigo(input.code, input.app);
   const numero = await resolverNumero(token, input.wabaId, input.phoneNumberId);
   const pin = input.pin ?? generarPin();
   const registered = await registrarNumero(token, numero, pin);
