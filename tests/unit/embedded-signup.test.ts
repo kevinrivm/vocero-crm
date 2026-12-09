@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
  *   - el alta en el servidor: canje del `code` (por `node:http` contra un
  *     servidor local, como el wa-mock), número de la WABA, registro con PIN,
  *     credenciales y webhook; nada se guarda si algo falla antes;
- *   - la ruta: 404 sin configuración, rol, origen.
+ *   - la ruta: sin app, `ready:false` y POST 404 (081); rol, origen.
  */
 
 const env = vi.hoisted(() => ({
@@ -34,17 +34,20 @@ vi.mock("@/lib/auth/session", async (original) => ({
   requireSession: mocks.session,
 }));
 vi.mock("@/server/whatsapp/credentials", () => ({ saveCredentials: mocks.save }));
+// 081 — Sin fila de `meta_app_settings`: la app sale del entorno.
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  getDb: () => ({
+    select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
+  }),
+}));
 vi.mock("@/server/whatsapp/connect", () => ({
   registerWebhookForNumber: mocks.webhook,
   descubrirCuentaDeMensajes: mocks.descubrir,
 }));
 
-import {
-  completarAltaEmbebida,
-  EmbeddedSignupError,
-  embeddedConfig,
-  generarPin,
-} from "@/server/whatsapp/embedded";
+import { completarAltaEmbebida, EmbeddedSignupError, generarPin } from "@/server/whatsapp/embedded";
+import { appDelEntorno, type AppEmbebida } from "@/server/whatsapp/meta-app";
 import { leerEventoDeAlta, opcionesDeInit, opcionesDeLogin } from "@/lib/meta/signup-event";
 import { GET, POST } from "@/app/api/settings/whatsapp/embedded/route";
 import { resetRateLimit } from "@/lib/rate-limit";
@@ -157,16 +160,16 @@ describe("el evento de sesión de Meta", () => {
 });
 
 describe("configuración de la instancia (CA-1)", () => {
-  it("lista solo con App ID, Config ID numéricos y el secreto", () => {
-    expect(embeddedConfig().ready).toBe(true);
+  it("el respaldo del entorno solo con App ID, Config ID numéricos y el secreto", () => {
+    expect(appDelEntorno()).not.toBeNull();
     env.META_EMBEDDED_CONFIG_ID = undefined;
-    expect(embeddedConfig().ready).toBe(false);
+    expect(appDelEntorno()).toBeNull();
     env.META_EMBEDDED_CONFIG_ID = "998877";
     env.META_APP_SECRET = undefined;
-    expect(embeddedConfig().ready).toBe(false);
+    expect(appDelEntorno()).toBeNull();
     env.META_APP_SECRET = "s";
     env.META_APP_ID = "abc";
-    expect(embeddedConfig().ready).toBe(false);
+    expect(appDelEntorno()).toBeNull();
   });
 
   it("el PIN generado son seis dígitos", () => {
@@ -175,7 +178,14 @@ describe("configuración de la instancia (CA-1)", () => {
 });
 
 describe("el alta en el servidor", () => {
-  const input = { organizationId: "org_1", code: "code-bueno", wabaId: "160228957180064", phoneNumberId: "555", pin: null };
+  const app: AppEmbebida = {
+    source: "env",
+    appId: "1715957376325225",
+    configId: "998877",
+    secret: "secreto-de-la-app",
+    graphVersion: "v25.0",
+  };
+  const input = { organizationId: "org_1", app, code: "code-bueno", wabaId: "160228957180064", phoneNumberId: "555", pin: null };
 
   it("canjea, verifica el número, lo registra con un PIN generado, guarda y registra el webhook", async () => {
     respond({ data: [numero("444"), numero("555")] }); // phone_numbers
@@ -281,9 +291,11 @@ describe("la ruta /api/settings/whatsapp/embedded", () => {
     );
   const valido = { code: "code-bueno", wabaId: "160228957180064", phoneNumberId: "555", pin: null };
 
-  it("sin configuración, GET y POST responden 404 (CA-1)", async () => {
+  it("sin app, GET dice ready:false (la tarjeta pide la app) y POST responde 404", async () => {
     env.META_APP_ID = undefined;
-    expect((await GET()).status).toBe(404);
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ready: false, canManage: true, source: null, appId: null });
     expect((await post(valido)).status).toBe(404);
   });
 
@@ -293,9 +305,14 @@ describe("la ruta /api/settings/whatsapp/embedded", () => {
     expect(data).toEqual({
       ready: true,
       canManage: true,
+      source: "env",
       appId: "1715957376325225",
       configId: "998877",
+      appName: null,
+      secretLast4: null,
+      verifiedAt: null,
       graphVersion: "v25.0",
+      publicDomain: "crm.ejemplo.test",
     });
     expect(JSON.stringify(data)).not.toContain("secreto");
     mocks.session.mockResolvedValue({ organizationId: "org_1", userId: "usr_2", role: "member" });

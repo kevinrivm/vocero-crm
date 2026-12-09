@@ -7,10 +7,25 @@ código, registra el número, guarda las credenciales cifradas y registra el
 webhook en la Cuenta de WhatsApp, en la Cuenta de mensajes y en el número. Sin
 pegar tokens.
 
-Es opcional. Sin las variables de abajo, el botón no aparece y el formulario
-manual (WABA ID + Phone Number ID + token) sigue igual.
+Es opcional. El formulario manual (WABA ID + Phone Number ID + token) sigue
+igual.
 
-## 1. Variables de la instancia
+## 1. La app de Meta: en Ajustes o en variables
+
+Desde la spec [081](../specs/081-meta-app-desde-ajustes/spec.md), la tarjeta
+«Conectar con Meta» está siempre en Ajustes → WhatsApp para quien administra
+la cuenta. Sin app, pide tres datos: **App ID**, **Configuration ID** y
+**clave secreta de la app**. Al guardar, Vocero le pide a Meta un token de app
+para comprobar que App ID y clave son de la misma app (si Meta los rechaza no
+se guarda nada; si Meta no responde, se guarda «sin verificar»). La clave se
+guarda cifrada y solo se usa para canjear el código del popup: **la firma de
+los webhooks sigue con `META_APP_SECRET` del servidor**.
+
+Lo guardado en Ajustes manda. Las variables de abajo son el respaldo mientras
+no haya nada guardado (útil para instalaciones automatizadas); «Quitar» en la
+tarjeta vuelve a ellas.
+
+### Variables (respaldo)
 
 | Variable | Valor | Dónde sale |
 |---|---|---|
@@ -35,8 +50,8 @@ La instancia tiene que servirse por **HTTPS** en un dominio fijo (el de
 
 **a) Configuración › Básica**
 - *Dominios de la app*: `agente.avisa.pe` (tu dominio, sin `https://`).
-- Copia el **identificador de la app** → `META_APP_ID` y la **clave secreta**
-  → `META_APP_SECRET`.
+- Copia el **identificador de la app** y la **clave secreta**: van en Ajustes
+  → WhatsApp (o en `META_APP_ID` / `META_APP_SECRET`).
 
 **b) Agrega el producto «Inicio de sesión con Facebook para empresas»**
 (Facebook Login for Business) si la app aún no lo tiene.
@@ -67,7 +82,8 @@ Guarda los cambios.
 4. Vencimiento del token de acceso: **Nunca**.
 5. Permisos: `whatsapp_business_management` y `whatsapp_business_messaging`
    (los marca el producto).
-6. Crear → copia el **ID de la configuración** → `META_EMBEDDED_CONFIG_ID`.
+6. Crear → copia el **ID de la configuración**: es el *Configuration ID* de
+   Ajustes → WhatsApp (o `META_EMBEDDED_CONFIG_ID`).
 
 **e) Webhook de la app** (WhatsApp › Configuración): igual que en el alta
 manual, la app necesita una callback URL propia y el campo `messages`
