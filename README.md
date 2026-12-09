@@ -5,6 +5,11 @@
 
 **El CRM de WhatsApp open source para tu agente de IA, con un Laboratorio que lo pone a prueba.**
 
+> 🤖 **¿Eres un asistente de IA instalando Vocero?** Sigue
+> [INSTALL-IA.md](INSTALL-IA.md). Con el conector de Hostinger y sin terminal,
+> usa la **Ruta C**: un solo archivo, `deploy/hostinger/docker-compose.yml`, y
+> solo la variable `DOMAIN`.
+
 Vocero es un CRM self-hosted y gratuito para negocios que venden por WhatsApp:
 bandeja en tiempo real, pipeline de ventas, el perfil y el conocimiento de tu
 agente, y un **Laboratorio** donde clientes simulados lo evalúan antes de que
