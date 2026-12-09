@@ -13,7 +13,8 @@
 > **¿Estás en el chat de Claude con el conector de Hostinger** (herramientas
 > `VPS_*` y `DNS_*`) y sin terminal? Ve directo a la
 > [Ruta C](#ruta-c--conector-de-hostinger-sin-terminal): no clonas nada, no
-> generas secretos y solo necesitas el dominio.
+> generas secretos y solo necesitas el dominio. Es una ruta adicional: con
+> Coolify o con terminal, las Rutas A y B de abajo siguen igual.
 
 **Imagen**: `ghcr.io/kevinrivm/vocero-crm:2.12.2` (GitHub Container Registry,
 una etiqueta por versión, `linux/amd64`, escucha en el puerto `3000`).
