@@ -41,6 +41,16 @@ const MOCK_APP = {
   link: "https://www.facebook.com/games/?app_id=mock-app",
 };
 
+/**
+ * 083 — La app de un token: la que lo canjeó, la que nombra un token de
+ * prueba `EAAG-app-<appId>-…`, o la app del mock.
+ */
+function appDelToken(token: string): string {
+  return (
+    getWaMockState().tokenApps[token] ?? /^EAAG-app-([^-]+)-/.exec(token)?.[1] ?? MOCK_APP.id
+  );
+}
+
 function bearerToken(req: Request): string {
   const h = req.headers.get("authorization") ?? "";
   return h.startsWith("Bearer ") ? h.slice(7) : "";
@@ -219,6 +229,7 @@ export async function GET(req: Request, ctx: Params) {
       return oauthError();
     }
     state.usedCodes.push(code);
+    state.tokenApps[`EAAG-embedded-${code}`] = clientId;
     return Response.json({
       access_token: `EAAG-embedded-${code}`,
       token_type: "bearer",
@@ -228,6 +239,11 @@ export async function GET(req: Request, ctx: Params) {
   // 082 — GET debug_token?input_token=… con el token de app `appId|secreto`:
   // de qué app es la autorización y qué cuentas nombra (`granular_scopes`).
   // Es lo que lee el CRM cuando la ventana de coexistencia cerró sin cuenta.
+  // 083 — GET /app: la app del token.
+  if (path.length === 1 && path[0] === "app") {
+    return Response.json({ id: appDelToken(token), name: MOCK_APP.name });
+  }
+
   if (path.length === 1 && path[0] === "debug_token") {
     const [appId = "", secreto = ""] = token.split("|");
     const env = getEnv();
@@ -313,7 +329,7 @@ export async function GET(req: Request, ctx: Params) {
       data: sub
         ? [
             {
-              whatsapp_business_api_data: MOCK_APP,
+              whatsapp_business_api_data: { ...MOCK_APP, id: sub.appId ?? MOCK_APP.id },
               ...(sub.overrideCallbackUri
                 ? { override_callback_uri: sub.overrideCallbackUri }
                 : {}),
@@ -724,6 +740,7 @@ export async function POST(req: Request, ctx: Params) {
         : "";
     getWaMockState().wabaSubscriptions[path[0]!] = {
       overrideCallbackUri: uri || null,
+      appId: appDelToken(token),
     };
     return Response.json({ success: true });
   }

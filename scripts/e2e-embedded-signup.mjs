@@ -380,12 +380,12 @@ async function coexistenciaPorApi() {
     ],
     { cuentasAutorizadas: [WABA_COEX] }
   );
-  // 083 — La cuenta llega con el override de otra instancia que la conectó
-  // antes (lo que deja el alta de Vocero Cloud al desconectar).
+  // 083 — La cuenta llega con el override que dejó otra instancia con OTRA
+  // app de Meta: el override es por app, así que no desvía lo nuestro.
   const OVERRIDE_AJENO = "https://otra-instancia.ejemplo.test/api/webhooks/wa/segmento-ajeno";
   await fetch(`${BASE}/api/dev/wa-mock/graph/v25.0/${WABA_COEX}/subscribed_apps`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer EAAG-otra-instancia" },
+    headers: { "content-type": "application/json", authorization: "Bearer EAAG-app-otraapp-x" },
     body: JSON.stringify({ override_callback_uri: OVERRIDE_AJENO, verify_token: "segmento-ajeno" }),
   });
   const r = await alta({
@@ -417,13 +417,8 @@ async function coexistenciaPorApi() {
   const hooks = (await api("/api/dev/wa-mock/webhooks")).json ?? {};
   ok("override en el número de la app", String(hooks.phoneWebhooks?.[PN_COEX] ?? "").includes("/api/webhooks/wa/"));
   ok(
-    "083: quitó el override de la otra instancia en la cuenta",
-    hooks.wabaSubscriptions?.[WABA_COEX] !== undefined && !hooks.wabaSubscriptions[WABA_COEX].overrideCallbackUri,
-    JSON.stringify(hooks.wabaSubscriptions?.[WABA_COEX])
-  );
-  ok(
-    "083: la respuesta dice a dónde iban (solo el host, sin la ruta secreta)",
-    r.json?.webhook?.recuperadoDe === "otra-instancia.ejemplo.test" && !JSON.stringify(r.json).includes("segmento-ajeno"),
+    "083: el override de OTRA app no cuenta: webhook puesto y nada que recuperar",
+    r.json?.webhook?.ok === true && !r.json?.webhook?.skipped && !r.json?.webhook?.recuperadoDe,
     JSON.stringify(r.json?.webhook)
   );
 
@@ -583,10 +578,12 @@ async function enElNavegador() {
     await sembrar(WABA_COEX_UI, [
       { id: PN_COEX_UI, display_phone_number: "+52 1 462 000 0002", verified_name: "Coex UI", is_on_biz_app: true },
     ]);
-    // 083 — la cuenta venía de otra instancia: la tarjeta lo dice al terminar.
+    // 083 — la cuenta venía de otra instancia con la MISMA app de Meta: su
+    // override sí desvía lo nuestro; el alta lo quita y la tarjeta lo dice.
+    const appDelAlta = modoAjustes ? APP_ID : (process.env.META_APP_ID ?? "");
     await fetch(`${BASE}/api/dev/wa-mock/graph/v25.0/${WABA_COEX_UI}/subscribed_apps`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer EAAG-otra-instancia" },
+      headers: { "content-type": "application/json", authorization: `Bearer EAAG-app-${appDelAlta}-x` },
       body: JSON.stringify({ override_callback_uri: "https://otra-ui.ejemplo.test/api/webhooks/wa/secreto-ui" }),
     });
     const coex = await paginaDeAjustes(browser, ALTA_COEX);
@@ -605,6 +602,12 @@ async function enElNavegador() {
       "083: avisa que los mensajes iban a la otra instancia y ahora llegan aquí",
       textoCoex.includes("mandaba los mensajes a otra-ui.ejemplo.test") && !textoCoex.includes("secreto-ui"),
       textoCoex
+    );
+    const hooksUi = (await api("/api/dev/wa-mock/webhooks")).json ?? {};
+    ok(
+      "083: y quitó ese override de la cuenta",
+      hooksUi.wabaSubscriptions?.[WABA_COEX_UI] !== undefined && !hooksUi.wabaSubscriptions[WABA_COEX_UI].overrideCallbackUri,
+      JSON.stringify(hooksUi.wabaSubscriptions?.[WABA_COEX_UI])
     );
     const opcionesCoex = await coex.page.evaluate(() => window.__fb.login);
     ok(

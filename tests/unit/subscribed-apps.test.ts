@@ -46,10 +46,19 @@ const subscriptions = () =>
  * Una «Meta» mínima: responde según la ruta, y recuerda el override del
  * número para que la confirmación lo devuelva tal cual lo pusieron.
  */
-function metaFalsa(subscribedApps: unknown, phoneOverride: string | null = null) {
+function metaFalsa(
+  subscribedApps: unknown,
+  phoneOverride: string | null = null,
+  /** 083 — Lo que responde `GET /app` (la app del token); sin ella, error. */
+  appDelToken?: string
+) {
   let override = phoneOverride;
   graphRequest.mockImplementation(async (path: string, o: Call[1]) => {
     const method = o.method ?? "GET";
+    if (path === "app" && method === "GET") {
+      if (!appDelToken) throw new Error("sin /app en esta prueba");
+      return { id: appDelToken };
+    }
     if (path === `${WABA}/subscribed_apps` && method === "GET") {
       if (subscribedApps instanceof Error) throw subscribedApps;
       return subscribedApps;
@@ -289,5 +298,44 @@ describe("035 — «Recuperar el webhook» (forzar)", () => {
     );
     await registerWebhookForNumber({ ...opts, forzar: true });
     expect(meta.override).toBe(URL_PROPIA);
+  });
+});
+
+describe("083 — el override es por app: el de otra app de Meta no desvía lo nuestro", () => {
+  const OTRA_APP = { id: "999", name: "Vocero Cloud" };
+  const CLOUD = "https://aishiatest.vocerocrm.com/api/webhooks/wa/org-secreto";
+
+  it("con el override de OTRA app, registra el número como si no hubiera override", async () => {
+    const meta = metaFalsa(
+      { data: [{ whatsapp_business_api_data: APP }, { whatsapp_business_api_data: OTRA_APP, override_callback_uri: CLOUD }] },
+      null,
+      APP.id
+    );
+    const r = await registerWebhookForNumber(opts);
+    expect(r).toMatchObject({ ok: true });
+    expect(r).not.toHaveProperty("skipped");
+    expect(meta.override).toBe(URL_PROPIA);
+    expect(consoleText()).toContain("aishiatest.vocerocrm.com");
+    expect(consoleText()).not.toContain("org-secreto");
+  });
+
+  it("con la app ya conocida no le pregunta a Meta cuál es", async () => {
+    metaFalsa({ data: [{ whatsapp_business_api_data: OTRA_APP, override_callback_uri: CLOUD }] });
+    const r = await registerWebhookForNumber({ ...opts, appId: APP.id });
+    expect(r).not.toHaveProperty("skipped");
+    expect(calls().some(([path]) => path === "app")).toBe(false);
+  });
+
+  it("el override de ESTA app sigue contando como ajeno", async () => {
+    metaFalsa({ data: [{ whatsapp_business_api_data: APP, override_callback_uri: OVERRIDE }] }, null, APP.id);
+    await expect(registerWebhookForNumber(opts)).resolves.toMatchObject({
+      skipped: "waba_override",
+      host: "nea.ejemplo.com",
+    });
+  });
+
+  it("si Meta no dice la app del token, cuenta cualquier override, como antes", async () => {
+    metaFalsa({ data: [{ whatsapp_business_api_data: OTRA_APP, override_callback_uri: CLOUD }] });
+    await expect(registerWebhookForNumber(opts)).resolves.toMatchObject({ skipped: "waba_override" });
   });
 });

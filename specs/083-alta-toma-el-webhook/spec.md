@@ -27,13 +27,31 @@ webhook. Desde la 035 el raíz lo respeta al guardar: no pone el del número. Co
 - El guardado manual y «Registrar en Meta» no cambian: siguen respetando el
   override ajeno (modo agencia, cerebro externo).
 
+### El override es por app (encontrado en vivo)
+
+Al recuperar el webhook del 9518, el override de aishiatest **siguió** en la
+cuenta: es de la app de Meta de Vocero Cloud, no de la del raíz, y re-suscribir
+la app del raíz sin cuerpo solo limpia la suscripción de esa app. Como el raíz
+contaba cualquier override como ajeno, el siguiente «Registrar en Meta» vio el
+de Cloud y **quitó el webhook propio del número**. El override solo desvía lo
+que recibe la app que lo puso, así que:
+
+- `wabaOverride` ignora el override de otra app. La app del token se toma de la
+  configuración en el alta (`appId`) o de `GET /app`, y solo se pregunta cuando
+  hay un override que no es el nuestro. Si Meta no dice la app, se cuenta
+  cualquiera, como antes. El override ignorado queda en el log, solo el host.
+- El wa-mock guarda de qué app es cada suscripción y responde `GET /app`.
+
 ## Criterios de aceptación
 
 - CA-1: con un override ajeno en la cuenta, el alta (normal o coexistencia) lo
   quita y el número queda con el webhook de la instancia.
 - CA-2: la respuesta y la tarjeta nombran solo el host, nunca la ruta.
 - CA-3: sin override ajeno, la respuesta no trae `recuperadoDe`.
-- CA-4: el guardado manual sigue devolviendo `skipped: "waba_override"`.
+- CA-4: el guardado manual sigue devolviendo `skipped: "waba_override"` con
+  un override de ESTA app.
+- CA-5: el override de OTRA app no cuenta: el número recibe su webhook y no
+  hay nada que «recuperar».
 
 ## Fuera de alcance
 

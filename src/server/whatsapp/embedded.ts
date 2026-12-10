@@ -318,6 +318,7 @@ export async function completarAltaEmbebida(input: {
     // «Recuperar el webhook». Respetarlo dejaba el número «conectado» sin
     // recibir nada. El guardado manual sigue respetándolo.
     forzar: true,
+    appId: input.app.appId,
   });
 
   return {
