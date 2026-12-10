@@ -1,5 +1,5 @@
 {
-  "id": "45f7adbc-0227-4538-bdec-ee53b34355de",
+  "id": "42c221ae-8a94-43cf-a8a3-ca534e01fdcb",
   "prevId": "453ef532-0831-4523-9cdc-8fb5dc291c91",
   "version": "7",
   "dialect": "postgresql",
@@ -3810,12 +3810,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
         "wa_timestamp": {
           "name": "wa_timestamp",
           "type": "timestamp",
@@ -4439,6 +4433,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'connected'"
+        },
+        "coexistence": {
+          "name": "coexistence",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",

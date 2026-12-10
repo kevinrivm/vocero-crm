@@ -17,7 +17,9 @@ import { dominioPublico, mismoOrigen } from "@/server/whatsapp/mismo-origen";
  *        fila).
  * POST → termina el alta con el `code` y los IDs del evento de sesión, con
  *        la app de la organización. Sin app, 404. Solo quien configura la
- *        instancia y desde el mismo origen.
+ *        instancia y desde el mismo origen. 082: `coexistence` cuando Meta
+ *        cerró con la variante de la app WhatsApp Business (sin registro ni
+ *        PIN; la cuenta y el número pueden faltar).
  *
  * La app se guarda o se quita en `./app` (PUT/DELETE).
  */
@@ -49,13 +51,21 @@ export const GET = withAuth(async (session) => {
 });
 
 const id = z.string().regex(/^\d{1,32}$/);
-const inputSchema = z.object({
-  code: z.string().min(1).max(4096),
-  wabaId: id,
-  phoneNumberId: id.nullable(),
-  /** El PIN que ya tenía el número; `null` = que el servidor genere uno. */
-  pin: z.string().regex(/^\d{6}$/).nullable(),
-});
+const inputSchema = z
+  .object({
+    code: z.string().min(1).max(4096),
+    /** 082 — Nula solo en coexistencia: el servidor la lee de la autorización. */
+    wabaId: id.nullable(),
+    phoneNumberId: id.nullable(),
+    /** El PIN que ya tenía el número; `null` = que el servidor genere uno. */
+    pin: z.string().regex(/^\d{6}$/).nullable(),
+    /** 082 — Meta cerró con la variante de la app WhatsApp Business. */
+    coexistence: z.boolean().default(false),
+  })
+  .refine((b) => b.coexistence || b.wabaId !== null, {
+    message: "Falta la cuenta de WhatsApp",
+    path: ["wabaId"],
+  });
 
 export const POST = withAuth(async (session, req: Request) => {
   const { app } = await resolverAppEmbebida(session.organizationId);

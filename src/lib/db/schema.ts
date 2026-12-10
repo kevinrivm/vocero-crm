@@ -588,6 +588,12 @@ export const metaCredentials = pgTable(
     status: text("status", { enum: ["connected", "reconnect_required"] })
       .notNull()
       .default("connected"),
+    /**
+     * 082 — El número vive también en la app WhatsApp Business del teléfono
+     * (coexistencia): se conectó con esa variante del Embedded Signup. Nadie
+     * debe registrarlo por Cloud API: lo sacaría de la app.
+     */
+    coexistence: boolean("coexistence").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

@@ -5,6 +5,32 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## 2.14.0 — 2026-12-10
+
+«Conectar con Meta» ya acepta el número que vive en la app WhatsApp Business
+del teléfono (coexistencia): el número sigue funcionando en la app y el CRM
+trabaja sobre él. Actualizar es redesplegar con la etiqueta `2.14.0`: la
+migración `0034_whatsapp_coexistence` se aplica sola al arrancar. Sin variables
+nuevas. En la app de Meta, suscribe además los campos `smb_message_echoes` y
+`account_update` del webhook.
+
+### Nuevo
+
+- **Conectar el número de la app WhatsApp Business** (spec 082, puerto de la
+  218 de Vocero Cloud). Antes la ventana de Meta solo ofrecía números nuevos y
+  rechazaba los de la app con «este socio aún no puede conectar números de
+  dicha aplicación». Ahora la misma ventana ofrece conectar la app o escribir
+  un número nuevo. El número de la app nunca se registra por la Cloud API (lo
+  sacaría del teléfono) ni pide PIN; si Meta no dice la cuenta o el número, el
+  CRM los deduce de la autorización y, si no puede, no guarda nada. Lo que se
+  contesta desde el teléfono aparece en la bandeja. La tarjeta del número dice
+  que convive con la app y «Desconectar» recuerda desconectarlo también desde
+  el teléfono. El historial anterior no se importa.
+- **Aviso cuando el número se desconecta desde la app.** Si Meta avisa
+  `PARTNER_REMOVED` (o `ACCOUNT_OFFBOARDED` en coexistencia), la conexión pasa
+  a «hay que reconectar» y los envíos se pausan con ese aviso, en vez de
+  fallar uno por uno.
+
 ## 2.13.0 — 2026-12-09
 
 «Conectar con Meta» ya aparece siempre en Ajustes → WhatsApp y la app de Meta

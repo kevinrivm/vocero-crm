@@ -19,10 +19,18 @@
  * formulario en el navegador. Las partes 1 y 2 corren después con ESA app
  * (el canje usa el secreto guardado en Ajustes) y al final se quita.
  *
+ * 082 — Coexistencia (el número vive en la app WhatsApp Business): por API,
+ * el cierre sin cuenta ni número (la cuenta sale de `debug_token`, el número
+ * de `is_on_biz_app`) sin `/register` ni PIN, la bandera guardada y conservada
+ * al renovar el token a mano, un eco del teléfono en la bandeja y
+ * `PARTNER_REMOVED` que pide reconectar; en el navegador, la ventana abierta
+ * en la variante de coexistencia y su evento de cierre.
+ *
  * Uso: node --env-file=.env scripts/e2e-embedded-signup.mjs
  * Requiere: app corriendo con WA_MOCK_ENABLED=true, META_GRAPH_BASE_URL al
  * wa-mock y BD migrada; con o sin META_APP_ID + META_EMBEDDED_CONFIG_ID.
  */
+import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -73,6 +81,13 @@ const PN_OTRO = `6${n}4`;
 const WABA_VARIOS = `6${n}5`;
 const WABA_UI = `6${n}6`;
 const PN_UI = `6${n}7`;
+// 082 — coexistencia
+const WABA_COEX = `6${n}8`;
+const PN_COEX = `6${n}9`;
+const PN_COEX_OTRO = `5${n}1`;
+const PN_MANUAL = `5${n}2`;
+const WABA_COEX_UI = `5${n}3`;
+const PN_COEX_UI = `5${n}4`;
 // 081 — la app que el dueño guarda en Ajustes (sembrada en el wa-mock).
 const APP_ID = `4${n}1`;
 const CONFIG_ID = `4${n}2`;
@@ -80,11 +95,41 @@ const APP_SECRET = `secreto-ajustes-${n}`;
 const APP_NAME = `App E2E ${n}`;
 let modoAjustes = false;
 
-const sembrar = (wabaId, numeros) =>
+const sembrar = (wabaId, numeros, extra = {}) =>
   api("/api/dev/wa-mock/embedded", {
     method: "POST",
-    body: JSON.stringify({ wabaId, numeros }),
+    body: JSON.stringify({ wabaId, numeros, ...extra }),
   });
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+async function hasta(fn, ms = 20000) {
+  const fin = Date.now() + ms;
+  for (;;) {
+    const v = await fn();
+    if (v || Date.now() > fin) return v;
+    await esperar(400);
+  }
+}
+
+/** 082 — Un evento de Meta al webhook de la instancia, firmado como Meta. */
+async function webhookMeta(payload) {
+  const cuerpo = JSON.stringify(payload);
+  const secreto = process.env.META_APP_SECRET;
+  const res = await fetch(`${BASE}/api/webhooks/wa/${process.env.META_WEBHOOK_VERIFY_TOKEN ?? ""}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(secreto
+        ? { "x-hub-signature-256": `sha256=${createHmac("sha256", secreto).update(cuerpo).digest("hex")}` }
+        : {}),
+    },
+    body: cuerpo,
+  });
+  return res.ok;
+}
+const avisoDeCuenta = (wabaId, value) => ({
+  object: "whatsapp_business_account",
+  entry: [{ id: wabaId, changes: [{ field: "account_update", value }] }],
+});
 const alta = (body, headers = {}) =>
   api("/api/settings/whatsapp/embedded", {
     method: "POST",
@@ -323,12 +368,127 @@ async function porApi() {
   ok("la conexión sigue siendo la buena", despues?.phoneNumberId === PN && despues?.tokenLast4 === c?.tokenLast4, JSON.stringify(despues));
 }
 
+async function coexistenciaPorApi() {
+  console.log("\n== 082: el número que vive en la app WhatsApp Business ==");
+  // Dos números en la cuenta; solo uno vive en la app. Meta cierra sin decir
+  // ni la cuenta ni el número: la cuenta sale de debug_token.
+  await sembrar(
+    WABA_COEX,
+    [
+      { id: PN_COEX_OTRO, display_phone_number: "+52 55 1111 2222", is_on_biz_app: false },
+      { id: PN_COEX, display_phone_number: "+52 1 462 000 0001", verified_name: "Coex E2E", is_on_biz_app: true },
+    ],
+    { cuentasAutorizadas: [WABA_COEX] }
+  );
+  const r = await alta({
+    code: `es-code-coex-${n}`,
+    wabaId: null,
+    phoneNumberId: null,
+    pin: "123456",
+    coexistence: true,
+  });
+  ok("POST de coexistencia responde 200", r.res.status === 200 && r.json?.connected === true, `${r.res.status} ${JSON.stringify(r.json)}`);
+  ok(
+    "dedujo la cuenta y el número que vive en la app",
+    r.json?.wabaId === WABA_COEX && r.json?.phoneNumberId === PN_COEX,
+    JSON.stringify(r.json)
+  );
+  ok(
+    "no registró el número ni dio PIN (aunque se mandó uno)",
+    r.json?.registered === false && r.json?.coexistence === true && !("generatedPin" in (r.json ?? {})),
+    JSON.stringify(r.json)
+  );
+  const mock = (await api("/api/dev/wa-mock/embedded")).json;
+  ok("«Meta» no recibió ningún /register de ese número", !mock?.registrations?.[PN_COEX], JSON.stringify(mock?.registrations));
+  let c = await conexion();
+  ok(
+    "la conexión quedó guardada con la bandera",
+    c?.phoneNumberId === PN_COEX && c?.wabaId === WABA_COEX && c?.coexistencia === true && c?.status === "connected",
+    JSON.stringify(c)
+  );
+  const hooks = (await api("/api/dev/wa-mock/webhooks")).json ?? {};
+  ok("override en el número de la app", String(hooks.phoneWebhooks?.[PN_COEX] ?? "").includes("/api/webhooks/wa/"));
+
+  console.log("\n== 082: lo que se contesta desde el teléfono llega a la bandeja ==");
+  const tel = `52146${n.slice(-8)}`;
+  const nombre = `Cliente Coex ${n}`;
+  await api("/api/dev/wa-mock/inbound", {
+    method: "POST",
+    body: JSON.stringify({ phoneNumberId: PN_COEX, from: tel, name: nombre, text: `Hola coex ${n}` }),
+  });
+  const conv = await hasta(async () =>
+    ((await api("/api/conversations")).json?.conversations ?? []).find((x) => x.contact?.name === nombre)
+  );
+  ok("el entrante crea la conversación", Boolean(conv));
+  const textoEco = `Te contesto desde el teléfono ${n}`;
+  const eco = await api("/api/dev/wa-mock/echo", {
+    method: "POST",
+    body: JSON.stringify({ phoneNumberId: PN_COEX, to: tel, text: textoEco, timestamp: Math.floor(Date.now() / 1000) + 5 }),
+  });
+  ok("el eco del teléfono entra por el webhook", eco.res.ok, JSON.stringify(eco.json));
+  const visto = conv
+    ? await hasta(async () =>
+        ((await api(`/api/conversations/${conv.id}/messages`)).json?.messages ?? []).find((m) => m.text === textoEco)
+      )
+    : null;
+  ok("y aparece en la conversación como saliente manual", visto?.direction === "out" && visto?.origin === "manual", JSON.stringify(visto));
+
+  console.log("\n== 082: Meta avisa que el número se desconectó desde la app ==");
+  ok(
+    "un aviso de otra cuenta se acepta",
+    await webhookMeta(avisoDeCuenta(`9${n}9`, { event: "PARTNER_REMOVED", phone_number: "5214620000001" }))
+  );
+  await esperar(1500);
+  c = await conexion();
+  ok("y no cambia nada", c?.status === "connected", JSON.stringify(c));
+  ok(
+    "PARTNER_REMOVED de esta cuenta se acepta",
+    await webhookMeta(
+      avisoDeCuenta(WABA_COEX, {
+        event: "PARTNER_REMOVED",
+        phone_number: "524620000001",
+        disconnection_info: { reason: "USER_INITIATED" },
+      })
+    )
+  );
+  c = await hasta(async () => {
+    const x = await conexion();
+    return x?.status === "reconnect_required" ? x : null;
+  });
+  ok("la conexión pasa a «hay que reconectar»", c?.status === "reconnect_required", JSON.stringify(c));
+
+  console.log("\n== 082: renovar el token a mano conserva la bandera ==");
+  const put = await api("/api/settings/whatsapp", {
+    method: "PUT",
+    body: JSON.stringify({ wabaId: WABA_COEX, phoneNumberId: PN_COEX, token: `EAAG-manual-coex-${n}` }),
+  });
+  ok("PUT del mismo número responde 200", put.res.ok, JSON.stringify(put.json));
+  c = await conexion();
+  ok("sigue en coexistencia y vuelve a «conectado»", c?.coexistencia === true && c?.phoneNumberId === PN_COEX && c?.status === "connected", JSON.stringify(c));
+
+  console.log("\n== 082: guardar otro número a mano apaga la bandera ==");
+  const otro = await api("/api/settings/whatsapp", {
+    method: "PUT",
+    body: JSON.stringify({ wabaId: WABA_COEX, phoneNumberId: PN_MANUAL, token: `EAAG-manual-otro-${n}` }),
+  });
+  ok("PUT de otro número responde 200", otro.res.ok, JSON.stringify(otro.json));
+  c = await conexion();
+  ok(
+    "conectado y sin coexistencia",
+    c?.status === "connected" && c?.phoneNumberId === PN_MANUAL && c?.coexistencia === false,
+    JSON.stringify(c)
+  );
+
+  const sinCuenta = await alta({ code: `es-code-sin-cuenta-${n}`, wabaId: null, phoneNumberId: PN, pin: null });
+  ok("sin cuenta y sin coexistencia → 422", sinCuenta.res.status === 422, JSON.stringify(sinCuenta.json));
+}
+
 /**
  * El SDK de Meta falso: `FB.login` abre un iframe en https://www.facebook.com
  * (servido por el arnés) que manda el evento de sesión al padre, y después
  * entrega el `code`, en el orden contrario al del alta por API.
  */
-const SDK_FALSO = `
+const SDK_FALSO = (code) => `
   window.__fb = { init: null, login: null };
   window.FB = {
     init(o) { window.__fb.init = o; },
@@ -338,17 +498,26 @@ const SDK_FALSO = `
       f.style.display = "none";
       f.src = "https://www.facebook.com/__vocero_e2e_es";
       document.body.appendChild(f);
-      setTimeout(() => cb({ authResponse: { code: "es-code-ui-${n}" } }), 800);
+      setTimeout(() => cb({ authResponse: { code: "${code}" } }), 800);
     },
   };
 `;
-const IFRAME_DE_META = `<!doctype html><script>
+const IFRAME_DE_META = (event, data) => `<!doctype html><script>
   parent.postMessage(JSON.stringify({
     type: "WA_EMBEDDED_SIGNUP",
-    event: "FINISH",
-    data: { waba_id: "${WABA_UI}", phone_number_id: "${PN_UI}" }
+    event: ${JSON.stringify(event)},
+    data: ${JSON.stringify(data)}
   }), "*");
 </script>`;
+const ALTA_NORMAL = {
+  code: `es-code-ui-${n}`,
+  iframe: IFRAME_DE_META("FINISH", { waba_id: WABA_UI, phone_number_id: PN_UI }),
+};
+// 082 — Meta cierra la variante de la app con la cuenta y sin número.
+const ALTA_COEX = {
+  code: `es-code-ui-coex-${n}`,
+  iframe: IFRAME_DE_META("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", { waba_id: WABA_COEX_UI }),
+};
 
 async function abrirNavegador() {
   const candidatos = [
@@ -364,14 +533,14 @@ async function abrirNavegador() {
 }
 
 /** Una pestaña con sesión en Ajustes → WhatsApp, con el SDK de Meta falso. */
-async function paginaDeAjustes(browser) {
+async function paginaDeAjustes(browser, alta = ALTA_NORMAL) {
   const ctx = await browser.newContext();
   await ctx.route("**/api/events*", (route) => route.abort());
   await ctx.route("https://connect.facebook.net/**", (route) =>
-    route.fulfill({ contentType: "application/javascript", body: SDK_FALSO })
+    route.fulfill({ contentType: "application/javascript", body: SDK_FALSO(alta.code) })
   );
   await ctx.route("https://www.facebook.com/__vocero_e2e_es", (route) =>
-    route.fulfill({ contentType: "text/html", body: IFRAME_DE_META })
+    route.fulfill({ contentType: "text/html", body: alta.iframe })
   );
   ctx.setDefaultNavigationTimeout(120000);
   ctx.setDefaultTimeout(30000);
@@ -391,6 +560,42 @@ async function enElNavegador() {
 
   const browser = await abrirNavegador();
   try {
+    // 082 — Primero la variante de la app: sin PIN, con la bandera.
+    console.log("\n== 082 en el navegador: la ventana cierra con la app WhatsApp Business ==");
+    await sembrar(WABA_COEX_UI, [
+      { id: PN_COEX_UI, display_phone_number: "+52 1 462 000 0002", verified_name: "Coex UI", is_on_biz_app: true },
+    ]);
+    const coex = await paginaDeAjustes(browser, ALTA_COEX);
+    const botonCoex = coex.page.getByRole("button", { name: "Conectar con Meta" });
+    await botonCoex.waitFor();
+    await coex.page.getByText("Si conectas el número de tu app WhatsApp Business").waitFor();
+    ok("la tarjeta explica qué cambia en la app", true);
+    await coex.page.waitForFunction(() => window.__fb?.init !== null && window.__fb?.init !== undefined);
+    await botonCoex.click();
+    const exitoCoex = coex.page.getByRole("status").filter({ hasText: "Conectado +52 1 462 000 0002" });
+    await exitoCoex.waitFor({ timeout: 60000 });
+    const textoCoex = (await exitoCoex.textContent()) ?? "";
+    ok("termina y dice que sigue en la app del teléfono", textoCoex.includes("Sigue funcionando en la app WhatsApp Business"), textoCoex);
+    ok("sin PIN que mostrar", !/PIN de verificación/.test(textoCoex), textoCoex);
+    const opcionesCoex = await coex.page.evaluate(() => window.__fb.login);
+    ok(
+      "FB.login abre la variante de coexistencia",
+      opcionesCoex?.extras?.featureType === "whatsapp_business_app_onboarding" &&
+        opcionesCoex?.extras?.sessionInfoVersion === "3",
+      JSON.stringify(opcionesCoex?.extras)
+    );
+    await coex.page.getByText("Funciona junto con la app WhatsApp Business de tu teléfono").waitFor();
+    ok("la tarjeta del número lo dice", true);
+    const cCoex = await conexion();
+    ok("guardada en coexistencia", cCoex?.phoneNumberId === PN_COEX_UI && cCoex?.coexistencia === true, JSON.stringify(cCoex));
+    const mockCoex = (await api("/api/dev/wa-mock/embedded")).json;
+    ok("sin /register", !mockCoex?.registrations?.[PN_COEX_UI]);
+    await coex.page.getByRole("button", { name: "Desconectar" }).first().click();
+    await coex.page.getByText("Desconéctalo también en tu teléfono").waitFor();
+    ok("«Desconectar» avisa de desconectarlo también en el teléfono", true);
+    await coex.ctx.close();
+
+    console.log("\n== En el navegador: un número nuevo ==");
     const { page } = await paginaDeAjustes(browser);
     const boton = page.getByRole("button", { name: "Conectar con Meta" });
     await boton.waitFor();
@@ -418,6 +623,7 @@ async function enElNavegador() {
     ok("el banner de conexión se actualiza sin recargar", true);
     const c = await conexion();
     ok("y la conexión guardada es la del popup", c?.phoneNumberId === PN_UI && c?.wabaId === WABA_UI, JSON.stringify(c));
+    ok("reconectar por el camino normal apaga la coexistencia (082)", c?.coexistencia === false, JSON.stringify(c));
   } catch (err) {
     ok("flujo del navegador sin excepciones", false, err instanceof Error ? err.message : String(err));
   } finally {
@@ -434,6 +640,7 @@ try {
     await ajustesEnElNavegador();
   }
   await porApi();
+  await coexistenciaPorApi();
   await enElNavegador();
   if (modoAjustes) await ajustesAlFinal();
 } catch (err) {

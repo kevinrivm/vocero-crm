@@ -10,6 +10,11 @@ pegar tokens.
 Es opcional. El formulario manual (WABA ID + Phone Number ID + token) sigue
 igual.
 
+Desde la spec [082](../specs/082-coexistencia-embedded-signup/spec.md) sirve
+también para el número que **ya vive en la app WhatsApp Business** del
+teléfono (coexistencia): la ventana de Meta ofrece conectar esa app o escribir
+un número nuevo, y el número de la app sigue funcionando en el teléfono.
+
 ## 1. La app de Meta: en Ajustes o en variables
 
 Desde la spec [081](../specs/081-meta-app-desde-ajustes/spec.md), la tarjeta
@@ -87,7 +92,10 @@ Guarda los cambios.
 
 **e) Webhook de la app** (WhatsApp › Configuración): igual que en el alta
 manual, la app necesita una callback URL propia y el campo `messages`
-suscrito. Vocero pone el override de esta instancia solo, al conectar.
+suscrito. Vocero pone el override de esta instancia solo, al conectar. Para
+la coexistencia suscribe además `smb_message_echoes` (lo que el dueño contesta
+desde el teléfono llega a la bandeja) y `account_update` (si el número se
+desconecta desde la app, la conexión pasa a «hay que reconectar»).
 
 ## 4. Quién puede completar el popup
 
@@ -109,15 +117,26 @@ suscrito. Vocero pone el override de esta instancia solo, al conectar.
    código nunca llega.
 2. `FB.login` con `config_id`, `response_type: "code"`,
    `override_default_response_type: true` y
-   `extras: { setup: {}, sessionInfoVersion: "3", version: "v4" }`.
+   `extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3", version: "v4" }`.
+   Sin `featureType` Meta rechaza un número de la app WhatsApp Business con
+   «este socio aún no puede conectar números de dicha aplicación»; sin
+   `sessionInfoVersion: "3"` ignora el `featureType`.
 3. Escucha el mensaje `WA_EMBEDDED_SIGNUP` de `facebook.com` (`FINISH`: WABA y
-   número; `CANCEL`/`ERROR`: se puede repetir).
+   número; `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING`: el número de la app,
+   a veces sin cuenta ni número; `CANCEL`/`ERROR`: se puede repetir).
 4. En el servidor: canjea el código (`/oauth/access_token` con App ID +
    secreto), comprueba que el número sea de la WABA, lo registra
    (`/{phone}/register`) con el PIN que escribiste o uno generado si no estaba
    conectado, guarda las credenciales cifradas y registra el webhook (Cuenta
    de WhatsApp, Cuenta de mensajes y número). El `#100/2388339` que Meta da
    hoy en la Cuenta de WhatsApp no es fatal si la de mensajes respondió bien.
+5. **Coexistencia**: el número **nunca** se registra (ya lo está en la app;
+   registrarlo lo sacaría del teléfono) y no hay PIN. Si Meta no dijo la
+   cuenta, se lee de la autorización (`debug_token`, solo si es de esta app y
+   nombra una sola cuenta); si no dijo el número, el único de la cuenta o el
+   único que Meta reporta en la app (`is_on_biz_app`). Si no se puede decidir,
+   no se guarda nada. La conexión queda marcada «en coexistencia»: la tarjeta
+   lo dice y «Desconectar» recuerda desconectarlo también en el teléfono.
 
 El **PIN generado** se muestra una sola vez: es la verificación en dos pasos
 del número. Guárdalo; Vocero no lo almacena.
@@ -132,9 +151,12 @@ del número. Guárdalo; Vocero no lo almacena.
 | «Función no disponible» / `#2655111` | La app está en acceso estándar y el perfil no tiene rol en la app |
 | Conectado, pero el webhook avisa de la Cuenta de mensajes | Meta no la reveló o el token no tiene acceso a ella: escribe su ID en el formulario manual y pulsa «Registrar en Meta» |
 | Popup bloqueado | Permite ventanas emergentes para el dominio de la instancia |
+| «Este socio aún no puede conectar números de dicha aplicación» | Versión anterior a 2.14.0 (abría la ventana sin `featureType`): actualiza |
+| «Tu número todavía no puede conectarse» en la ventana de Meta | El número lleva poco tiempo en WhatsApp Business: úsalo unos días y repite |
+| Lo que contesto desde el teléfono no llega a la bandeja | Falta suscribir `smb_message_echoes` en el webhook de la app |
 
-La coexistencia (mantener el número en la app WhatsApp Business del teléfono)
-no está en esta versión; ver «Fuera de alcance» en la spec.
+En coexistencia el historial de chats anterior no se importa: el CRM empieza
+con los mensajes nuevos.
 
 ---
 
