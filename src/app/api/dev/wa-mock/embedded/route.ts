@@ -16,6 +16,8 @@ const bodySchema = z.object({
         verified_name: z.string().default("Negocio de prueba"),
         status: z.string().default("PENDING"),
         platform_type: z.string().optional(),
+        /** 082 — El número vive en la app WhatsApp Business. */
+        is_on_biz_app: z.boolean().optional(),
       })
     )
     .max(20)
@@ -24,6 +26,11 @@ const bodySchema = z.object({
   app: z
     .object({ appId: z.string().regex(/^\d+$/), secret: z.string().min(1), name: z.string().min(1) })
     .optional(),
+  /**
+   * 082 — Las cuentas que `debug_token` dice que se autorizaron. Sin el campo,
+   * la WABA sembrada (si la hay).
+   */
+  cuentasAutorizadas: z.array(z.string().regex(/^\d+$/)).max(5).optional(),
 });
 
 /**
@@ -38,6 +45,8 @@ export async function POST(req: Request) {
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
   const state = getWaMockState();
+  if (body.data.cuentasAutorizadas) state.cuentasAutorizadas = body.data.cuentasAutorizadas;
+  else if (body.data.wabaId) state.cuentasAutorizadas = [body.data.wabaId];
   if (body.data.wabaId) {
     state.wabaNumbers[body.data.wabaId] = body.data.numeros.map((n) => ({
       ...n,

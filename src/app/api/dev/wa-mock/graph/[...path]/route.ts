@@ -225,6 +225,31 @@ export async function GET(req: Request, ctx: Params) {
     });
   }
 
+  // 082 — GET debug_token?input_token=… con el token de app `appId|secreto`:
+  // de qué app es la autorización y qué cuentas nombra (`granular_scopes`).
+  // Es lo que lee el CRM cuando la ventana de coexistencia cerró sin cuenta.
+  if (path.length === 1 && path[0] === "debug_token") {
+    const [appId = "", secreto = ""] = token.split("|");
+    const env = getEnv();
+    const state = getWaMockState();
+    const appValida =
+      Boolean(appId && secreto) &&
+      ((appId === (env.META_APP_ID ?? "") && secreto === (env.META_APP_SECRET ?? "")) ||
+        state.apps[appId]?.secret === secreto);
+    if (!appValida) return invalidTokenResponse();
+    const input = new URL(req.url).searchParams.get("input_token") ?? "";
+    return Response.json({
+      data: {
+        app_id: appId,
+        is_valid: input.startsWith("EAAG-embedded-"),
+        granular_scopes: [
+          { scope: "whatsapp_business_management", target_ids: state.cuentasAutorizadas },
+          { scope: "whatsapp_business_messaging", target_ids: state.cuentasAutorizadas },
+        ],
+      },
+    });
+  }
+
   // 081 — GET {appId}?fields=id,name con el token de app: el nombre de la app.
   if (path.length === 1 && token.startsWith("app-token-")) {
     const appId = token.slice("app-token-".length);
@@ -367,6 +392,15 @@ export async function GET(req: Request, ctx: Params) {
   // 017 — GET {pageId}?fields=id,name → validación de la página de Facebook
   if (path.length === 1 && /(^|,)name(,|$)/.test(fields)) {
     return Response.json({ id: path[0], name: "Página de prueba Vocero" });
+  }
+
+  // 082 — GET {phoneNumberId}?fields=is_on_biz_app → si el número sembrado
+  // vive en la app WhatsApp Business.
+  if (path.length === 1 && fields.includes("is_on_biz_app")) {
+    const n = Object.values(getWaMockState().wabaNumbers)
+      .flat()
+      .find((x) => x.id === path[0]);
+    return Response.json({ id: path[0], is_on_biz_app: n?.is_on_biz_app === true });
   }
 
   // GET {phoneNumberId}?fields=... → validación del wizard

@@ -88,6 +88,8 @@ export type MockWabaNumber = {
   verified_name: string;
   status: string;
   platform_type?: string;
+  /** 082 — El número vive en la app WhatsApp Business (coexistencia). */
+  is_on_biz_app?: boolean;
 };
 
 /** 078 — Un «leído» (con o sin «escribiendo…») que el CRM mandó a Meta. */
@@ -133,6 +135,11 @@ type WaMockState = {
    * el de `META_APP_SECRET`.
    */
   apps: Record<string, { secret: string; name: string }>;
+  /**
+   * 082 — Las cuentas que «autorizó» la persona en la ventana de Meta: lo que
+   * `debug_token` devuelve en `granular_scopes` (whatsapp_business_management).
+   */
+  cuentasAutorizadas: string[];
   counter: number;
 };
 
@@ -152,6 +159,7 @@ function freshState(): WaMockState {
     registrations: {},
     usedCodes: [],
     apps: {},
+    cuentasAutorizadas: [],
     // Arranca en la hora, no en 0: los ids del mock (`wamid.mock.N`) no
     // chocan con los de un arranque anterior sobre la misma base, que el CRM
     // descartaría como duplicados (idempotencia por wa_message_id).
@@ -172,6 +180,7 @@ export function getWaMockState(): WaMockState {
   globalForMock.__waMockState.registrations ??= {};
   globalForMock.__waMockState.usedCodes ??= [];
   globalForMock.__waMockState.apps ??= {};
+  globalForMock.__waMockState.cuentasAutorizadas ??= [];
   return globalForMock.__waMockState;
 }
 

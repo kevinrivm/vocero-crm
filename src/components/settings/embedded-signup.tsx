@@ -17,6 +17,10 @@ import { leerEventoDeAlta, opcionesDeInit, opcionesDeLogin } from "@/lib/meta/si
  * Configuration ID y App Secret; con app, ofrece el botón y deja cambiarla
  * o quitarla. Un miembro sin rol solo la ve si ya hay app.
  *
+ * 082 — La ventana de Meta se abre en la variante de coexistencia: ofrece
+ * conectar el número que ya vive en la app WhatsApp Business o uno nuevo, y
+ * el servidor decide por el evento de cierre (el de la app no se registra).
+ *
  * El popup tiene que abrirse DIRECTO en el clic: un `await` antes y el
  * navegador lo bloquea. Por eso todo lo que necesita `FB.login` se carga al
  * montar, no al pulsar.
@@ -42,14 +46,28 @@ type Facebook = {
 type Pendiente = {
   pin: string | null;
   code?: string;
-  evento?: { wabaId: string; phoneNumberId: string | null };
+  evento?: { wabaId: string | null; phoneNumberId: string | null; coexistence: boolean };
   enviando: boolean;
 };
 export type ResultadoEmbebido = {
   displayPhoneNumber: string;
+  /** 082 — El número sigue en la app WhatsApp Business del teléfono. */
+  coexistence?: boolean;
   generatedPin?: string;
   webhook: unknown;
 };
+
+/** 082 — Lo que cambia en la app WhatsApp Business al conectarla (de la 218 de Cloud). */
+const CAMBIOS_EN_LA_APP = [
+  "En la ventana de Meta elige conectar tu app de WhatsApp Business: Meta te manda un mensaje a esa app para que confirmes. Ten el teléfono a la mano y con internet.",
+  "Lo que contestes desde el teléfono aparece en la bandeja, y el agente te deja esa conversación a ti.",
+  "Quien te escribió antes de conectar tiene que volver a escribirte para que el CRM pueda contestarle.",
+  "Tu historial anterior no se importa: el CRM empieza con los mensajes nuevos. Si Meta te pregunta si compartes tu historial, puedes decir que no.",
+  "Las listas de difusión quedan solo de lectura, y los mensajes temporales y de «ver una vez» se apagan en tus chats.",
+  "Se cierran WhatsApp Web y tus otros dispositivos vinculados; puedes volver a vincularlos después. Los grupos no aparecen en el CRM.",
+  "Abre la app al menos cada dos semanas: si pasa más tiempo, Meta desconecta el número del CRM.",
+  "Si Meta dice que tu número todavía no puede conectarse, es que lleva poco tiempo en WhatsApp Business: úsalo unos días y vuelve a intentarlo.",
+];
 
 const fb = () => (window as Window & { FB?: Facebook }).FB;
 const API = "/api/settings/whatsapp/embedded";
@@ -121,7 +139,9 @@ export function EmbeddedSignup({
           code: p.code,
           wabaId: p.evento.wabaId,
           phoneNumberId: p.evento.phoneNumberId,
-          pin: p.pin,
+          // 082 — En coexistencia el número no se registra: no hay PIN.
+          pin: p.evento.coexistence ? null : p.pin,
+          coexistence: p.evento.coexistence,
         }),
         signal: AbortSignal.timeout(120_000),
       });
@@ -154,12 +174,11 @@ export function EmbeddedSignup({
       if (e.kind === "error") {
         return fallar(`Meta reportó un error${e.message ? `: ${e.message}` : ""}. Puedes volver a intentarlo.`);
       }
-      if (e.kind === "coexistence") {
-        return fallar(
-          "En Meta se eligió conectar la app de WhatsApp Business del teléfono (coexistencia), que esta versión no admite. No se guardó nada."
-        );
-      }
-      activo.current.evento = { wabaId: e.wabaId, phoneNumberId: e.phoneNumberId };
+      activo.current.evento = {
+        wabaId: e.wabaId,
+        phoneNumberId: e.phoneNumberId,
+        coexistence: e.kind === "coexistence",
+      };
       void enviar();
     };
     window.addEventListener("message", recibir);
@@ -237,7 +256,9 @@ export function EmbeddedSignup({
         </CardTitle>
         <CardDescription>
           La conexión oficial: autorizas tu cuenta en la ventana de Meta y el
-          CRM registra el número y el webhook sin copiar tokens.
+          CRM conecta el número y el webhook sin copiar tokens. Sirve para el
+          número que ya usas en la app WhatsApp Business (lo conservas ahí) y
+          para uno nuevo.
           {config?.canManage && !config.ready &&
             " Para usarla, primero guarda aquí los datos de tu app de Meta."}
         </CardDescription>
@@ -293,10 +314,21 @@ export function EmbeddedSignup({
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
               />
               <p className="text-xs text-muted-foreground">
-                Solo si tu número ya tiene uno. Si lo dejas vacío, generamos
-                uno al registrar el número y te lo mostramos una vez.
+                Solo para un número nuevo que ya tenga uno. Si lo dejas vacío,
+                generamos uno al registrar el número y te lo mostramos una vez.
+                El número de la app WhatsApp Business no lo necesita.
               </p>
             </div>
+            <details className="max-w-prose text-xs text-muted-foreground">
+              <summary className="cursor-pointer">
+                Si conectas el número de tu app WhatsApp Business
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-4">
+                {CAMBIOS_EN_LA_APP.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </details>
 
             <Button disabled={!sdk || busy || !pinValido} onClick={lanzar}>
               {busy ? "Completando la conexión…" : "Conectar con Meta"}
@@ -316,6 +348,7 @@ export function EmbeddedSignup({
           >
             <p className="flex items-start gap-2">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> Conectado {exito.displayPhoneNumber}.
+              {exito.coexistence && " Sigue funcionando en la app WhatsApp Business de tu teléfono."}
             </p>
             {exito.generatedPin && (
               <p className="flex items-start gap-2">
