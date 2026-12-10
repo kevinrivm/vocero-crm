@@ -156,6 +156,10 @@ export type WebhookValue = {
   message_template_language?: string;
   message_template_id?: number | string;
   reason?: string | null;
+  /** 082 — `account_update`: el número del aviso (sin formato), si lo trae. */
+  phone_number?: string;
+  /** 082 — `account_update` con `PARTNER_REMOVED`: por qué se desconectó. */
+  disconnection_info?: { reason?: string };
 };
 
 export type WebhookChange = { field?: string; value?: WebhookValue };

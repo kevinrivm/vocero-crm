@@ -13,10 +13,14 @@ import { oauthGet, urlOauth } from "@/server/whatsapp/meta-oauth";
 /**
  * 066 — «Conectar con Meta» (Embedded Signup v4), del lado del servidor.
  *
- * Puerto de la spec 104 del fork de un cliente, sin la coexistencia:
+ * Puerto de la spec 104 del fork de un cliente:
  *
  *   canje del `code` → número de la WABA → registro con PIN →
  *   credenciales cifradas → webhook (cuenta de WhatsApp, de mensajes y número)
+ *
+ * 082 — Coexistencia (el número vive en la app WhatsApp Business): la cuenta
+ * y el número pueden no venir en el evento y se deducen; el número JAMÁS se
+ * registra (ya lo está, en la app) y la conexión se guarda con la bandera.
  *
  * Regla de esta frontera: ni el `code`, ni el token, ni el secreto, ni el
  * error crudo de Meta salen de aquí. Todo fallo es un `EmbeddedSignupError`
@@ -56,6 +60,8 @@ export async function canjearCodigo(code: string, app: AppEmbebida): Promise<str
 
 export type NumeroDeLaWaba = {
   id: string;
+  /** 082 — Solo cuando se pregunta por el número uno a uno. */
+  is_on_biz_app?: boolean;
   display_phone_number?: string;
   verified_name?: string;
   status?: string;
@@ -92,7 +98,8 @@ async function graph<T>(
 export async function resolverNumero(
   token: string,
   wabaId: string,
-  phoneNumberId: string | null
+  phoneNumberId: string | null,
+  opts: { coexistence?: boolean } = {}
 ): Promise<NumeroDeLaWaba> {
   const numeros: NumeroDeLaWaba[] = [];
   let after: string | undefined;
@@ -111,11 +118,24 @@ export async function resolverNumero(
     if (!res.paging?.next || !res.paging.cursors?.after) break;
     after = res.paging.cursors.after;
   }
-  const elegido = phoneNumberId
+  let elegido = phoneNumberId
     ? numeros.find((n) => n.id === phoneNumberId)
     : numeros.length === 1
       ? numeros[0]
       : undefined;
+  // 082 — En coexistencia Meta suele cerrar sin el número: de varios, el
+  // único que Meta reporta en la app. Con dos o ninguno no se adivina:
+  // conectar el número equivocado dejaría escuchando el de otro.
+  if (!elegido && !phoneNumberId && opts.coexistence && numeros.length > 1) {
+    const enLaApp = await numerosEnLaApp(token, numeros);
+    if (enLaApp.length === 1) elegido = enLaApp[0];
+    else {
+      throw new EmbeddedSignupError(
+        "numero_no_identificado",
+        "Meta no dijo cuál de los números de tu cuenta es el de la app WhatsApp Business. No se guardó nada; repite la conexión."
+      );
+    }
+  }
   if (!elegido) {
     throw new EmbeddedSignupError(
       phoneNumberId ? "asset_mismatch" : numeros.length > 1 ? "varios_numeros" : "sin_numero",
@@ -136,6 +156,60 @@ export async function resolverNumero(
     );
   }
   return elegido;
+}
+
+/** Cuántos números se le preguntan uno a uno a Meta antes de rendirse. */
+const CANDIDATOS_EN_LA_APP = 20;
+
+/** 082 — Los números que Meta reporta en la app WhatsApp Business. */
+async function numerosEnLaApp(
+  token: string,
+  numeros: NumeroDeLaWaba[]
+): Promise<NumeroDeLaWaba[]> {
+  if (numeros.length > CANDIDATOS_EN_LA_APP) return [];
+  const enLaApp: NumeroDeLaWaba[] = [];
+  for (const n of numeros) {
+    const nodo = await graph<{ is_on_biz_app?: boolean }>(
+      `${n.id}?fields=is_on_biz_app`,
+      token
+    ).catch(() => null);
+    if (nodo?.is_on_biz_app === true) enLaApp.push(n);
+  }
+  return enLaApp;
+}
+
+/**
+ * 082 — La cuenta de WhatsApp que la persona autorizó, leída de la
+ * autorización misma (`debug_token`), para cuando la ventana cerró sin
+ * decirla. Solo vale si la autorización es de ESTA app y nombra exactamente
+ * una cuenta: con dos no se adivina cuál quería conectar.
+ */
+export async function cuentaDeLaAutorizacion(token: string, app: AppEmbebida): Promise<string> {
+  const r = await graph<{
+    data?: {
+      app_id?: string;
+      is_valid?: boolean;
+      granular_scopes?: { scope?: string; target_ids?: string[] }[];
+    };
+  }>(`debug_token?input_token=${encodeURIComponent(token)}`, `${app.appId}|${app.secret}`);
+  if (!r.data?.is_valid || r.data.app_id !== app.appId) {
+    throw new EmbeddedSignupError(
+      "exchange_failed",
+      "Meta no devolvió una autorización válida de esta app. Repite la conexión; no se guardó nada."
+    );
+  }
+  const ids = new Set<string>();
+  for (const permiso of r.data.granular_scopes ?? []) {
+    if (permiso.scope !== "whatsapp_business_management") continue;
+    for (const id of permiso.target_ids ?? []) if (/^\d{1,32}$/.test(id)) ids.add(id);
+  }
+  if (ids.size !== 1) {
+    throw new EmbeddedSignupError(
+      "cuenta_no_identificada",
+      "Meta no dijo qué cuenta de WhatsApp conectaste. No se guardó nada; repite la conexión eligiendo una sola cuenta."
+    );
+  }
+  return [...ids][0]!;
 }
 
 /** Seis dígitos para la verificación en dos pasos del número. */
@@ -184,6 +258,8 @@ export type ResultadoAlta = {
   messagingAccountId: string | null;
   /** true si esta alta llamó a `/register` (el número no estaba conectado). */
   registered: boolean;
+  /** 082 — El número sigue en la app WhatsApp Business del teléfono. */
+  coexistence: boolean;
   /**
    * El PIN que generó el servidor, para que el dueño lo guarde. Solo viaja
    * en esta respuesta: no se guarda ni se registra en logs.
@@ -197,31 +273,40 @@ export async function completarAltaEmbebida(input: {
   /** La app de la organización (081), ya resuelta por la ruta. */
   app: AppEmbebida;
   code: string;
-  wabaId: string;
+  /** 082 — Puede faltar en coexistencia: se lee de la autorización. */
+  wabaId: string | null;
   phoneNumberId: string | null;
   /** El PIN que ya tenía el número; sin él, se genera uno. */
   pin: string | null;
+  /** 082 — Meta cerró con la variante de la app WhatsApp Business. */
+  coexistence?: boolean;
 }): Promise<ResultadoAlta> {
+  const coexistence = input.coexistence === true;
   const token = await canjearCodigo(input.code, input.app);
-  const numero = await resolverNumero(token, input.wabaId, input.phoneNumberId);
-  const pin = input.pin ?? generarPin();
-  const registered = await registrarNumero(token, numero, pin);
+  const wabaId = input.wabaId ?? (await cuentaDeLaAutorizacion(token, input.app));
+  const numero = await resolverNumero(token, wabaId, input.phoneNumberId, { coexistence });
+  // 082 — En coexistencia el número ya está registrado en la app: registrarlo
+  // por Cloud API lo sacaría del teléfono. Ni PIN ni `/register`.
+  const pin = coexistence ? null : (input.pin ?? generarPin());
+  const registered = pin ? await registrarNumero(token, numero, pin) : false;
 
   // 065 — Best-effort: sin ella, el dueño la escribe en el formulario manual.
-  const messagingAccountId = await descubrirCuentaDeMensajes(input.wabaId, token);
+  const messagingAccountId = await descubrirCuentaDeMensajes(wabaId, token);
 
   await saveCredentials({
     organizationId: input.organizationId,
-    wabaId: input.wabaId,
+    wabaId,
     messagingAccountId,
     phoneNumberId: numero.id,
     token,
     displayPhoneNumber: numero.display_phone_number ?? null,
     verifiedName: numero.verified_name ?? null,
+    // Siempre explícita: reconectar el mismo número por el otro camino la cambia.
+    coexistence,
   });
 
   const webhook = await registerWebhookForNumber({
-    wabaId: input.wabaId,
+    wabaId,
     phoneNumberId: numero.id,
     token,
     webhookUrl: webhookUrl("wa"),
@@ -231,11 +316,12 @@ export async function completarAltaEmbebida(input: {
 
   return {
     displayPhoneNumber: numero.display_phone_number!,
-    wabaId: input.wabaId,
+    wabaId,
     phoneNumberId: numero.id,
     messagingAccountId,
     registered,
-    ...(registered && !input.pin ? { generatedPin: pin } : {}),
+    coexistence,
+    ...(registered && pin && !input.pin ? { generatedPin: pin } : {}),
     webhook,
   };
 }
