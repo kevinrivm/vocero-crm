@@ -110,6 +110,11 @@ export type WebhookRegistration =
       appWithoutWebhook: boolean;
       /** 065 — Solo si la conexión tiene Cuenta de mensajes. */
       messagingAccount?: MessagingAccountRegistration;
+      /**
+       * 083 — Con `forzar`, el host del override ajeno que se quitó de la
+       * WABA: los mensajes que iban ahí ahora llegan aquí. Solo el host.
+       */
+      recuperadoDe?: string;
     }
   | {
       ok: true;
@@ -186,6 +191,8 @@ export async function registerWebhookForNumber(opts: {
     return { ok: true, skipped: "waba_override", host };
   }
   let cuentaPartida = false;
+  const recuperadoDe =
+    override && opts.forzar && !sameWebhookPath(override, ownPath) ? hostOf(override) : undefined;
   if (!override || (opts.forzar && !sameWebhookPath(override, ownPath))) {
     if (override) {
       console.log(
@@ -266,6 +273,7 @@ export async function registerWebhookForNumber(opts: {
       ok: true,
       appWithoutWebhook: !res.webhook_configuration.application,
       ...(messagingAccount ? { messagingAccount } : {}),
+      ...(recuperadoDe ? { recuperadoDe } : {}),
     };
   } catch (err) {
     return registrationError(err, "No se pudo confirmar el webhook en Meta");

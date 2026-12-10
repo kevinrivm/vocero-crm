@@ -380,6 +380,14 @@ async function coexistenciaPorApi() {
     ],
     { cuentasAutorizadas: [WABA_COEX] }
   );
+  // 083 — La cuenta llega con el override de otra instancia que la conectó
+  // antes (lo que deja el alta de Vocero Cloud al desconectar).
+  const OVERRIDE_AJENO = "https://otra-instancia.ejemplo.test/api/webhooks/wa/segmento-ajeno";
+  await fetch(`${BASE}/api/dev/wa-mock/graph/v25.0/${WABA_COEX}/subscribed_apps`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer EAAG-otra-instancia" },
+    body: JSON.stringify({ override_callback_uri: OVERRIDE_AJENO, verify_token: "segmento-ajeno" }),
+  });
   const r = await alta({
     code: `es-code-coex-${n}`,
     wabaId: null,
@@ -408,6 +416,16 @@ async function coexistenciaPorApi() {
   );
   const hooks = (await api("/api/dev/wa-mock/webhooks")).json ?? {};
   ok("override en el número de la app", String(hooks.phoneWebhooks?.[PN_COEX] ?? "").includes("/api/webhooks/wa/"));
+  ok(
+    "083: quitó el override de la otra instancia en la cuenta",
+    hooks.wabaSubscriptions?.[WABA_COEX] !== undefined && !hooks.wabaSubscriptions[WABA_COEX].overrideCallbackUri,
+    JSON.stringify(hooks.wabaSubscriptions?.[WABA_COEX])
+  );
+  ok(
+    "083: la respuesta dice a dónde iban (solo el host, sin la ruta secreta)",
+    r.json?.webhook?.recuperadoDe === "otra-instancia.ejemplo.test" && !JSON.stringify(r.json).includes("segmento-ajeno"),
+    JSON.stringify(r.json?.webhook)
+  );
 
   console.log("\n== 082: lo que se contesta desde el teléfono llega a la bandeja ==");
   const tel = `52146${n.slice(-8)}`;
@@ -565,6 +583,12 @@ async function enElNavegador() {
     await sembrar(WABA_COEX_UI, [
       { id: PN_COEX_UI, display_phone_number: "+52 1 462 000 0002", verified_name: "Coex UI", is_on_biz_app: true },
     ]);
+    // 083 — la cuenta venía de otra instancia: la tarjeta lo dice al terminar.
+    await fetch(`${BASE}/api/dev/wa-mock/graph/v25.0/${WABA_COEX_UI}/subscribed_apps`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer EAAG-otra-instancia" },
+      body: JSON.stringify({ override_callback_uri: "https://otra-ui.ejemplo.test/api/webhooks/wa/secreto-ui" }),
+    });
     const coex = await paginaDeAjustes(browser, ALTA_COEX);
     const botonCoex = coex.page.getByRole("button", { name: "Conectar con Meta" });
     await botonCoex.waitFor();
@@ -577,6 +601,11 @@ async function enElNavegador() {
     const textoCoex = (await exitoCoex.textContent()) ?? "";
     ok("termina y dice que sigue en la app del teléfono", textoCoex.includes("Sigue funcionando en la app WhatsApp Business"), textoCoex);
     ok("sin PIN que mostrar", !/PIN de verificación/.test(textoCoex), textoCoex);
+    ok(
+      "083: avisa que los mensajes iban a la otra instancia y ahora llegan aquí",
+      textoCoex.includes("mandaba los mensajes a otra-ui.ejemplo.test") && !textoCoex.includes("secreto-ui"),
+      textoCoex
+    );
     const opcionesCoex = await coex.page.evaluate(() => window.__fb.login);
     ok(
       "FB.login abre la variante de coexistencia",

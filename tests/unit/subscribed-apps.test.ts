@@ -255,7 +255,11 @@ describe("035 — «Recuperar el webhook» (forzar)", () => {
       data: [{ whatsapp_business_api_data: APP, override_callback_uri: OVERRIDE }],
     });
 
-    await expect(registerWebhookForNumber({ ...opts, forzar: true })).resolves.toMatchObject({ ok: true });
+    await expect(registerWebhookForNumber({ ...opts, forzar: true })).resolves.toMatchObject({
+      ok: true,
+      // 083 — Solo el host, sin la ruta secreta del override.
+      recuperadoDe: "nea.ejemplo.com",
+    });
 
     expect(meta.override).toBe(URL_PROPIA);
     // Sin cuerpo: así borra Meta el override de la WABA. Si se quedara, el
@@ -269,6 +273,13 @@ describe("035 — «Recuperar el webhook» (forzar)", () => {
     await registerWebhookForNumber({ ...opts, forzar: true });
     expect(consoleText()).toContain("nea.ejemplo.com");
     expect(consoleText()).not.toContain("segmento-secreto-abc");
+  });
+
+  it("sin override ajeno no dice que recuperó nada (083)", async () => {
+    metaFalsa({ data: [{ whatsapp_business_api_data: APP }] });
+    const r = await registerWebhookForNumber({ ...opts, forzar: true });
+    expect(r).toMatchObject({ ok: true });
+    expect(r).not.toHaveProperty("recuperadoDe");
   });
 
   it("también pisa un override ajeno en el número (el de Nea 1.x)", async () => {
