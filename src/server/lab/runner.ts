@@ -11,6 +11,7 @@ import { iniciarWorker, programarTanda } from "@/server/dispatch/worker";
 import { computeScore, judgeCase } from "@/server/lab/judge";
 import { PERSONAS, type Persona } from "@/server/lab/personas";
 import { rolDe } from "@/lib/agent-roles";
+import { vaciarFicha } from "@/server/bot/ficha";
 import { esperarCalma } from "@/server/lab/cierre-de-turno";
 
 /**
@@ -534,7 +535,32 @@ async function upsertTestContact(
       )
     )
     .limit(1);
-  return rows[0]!.id;
+  const contactId = rows[0]!.id;
+  // #193 — El contacto sintético se reutiliza entre corridas: sin esto, la
+  // ficha que el cerebro levantó la vez anterior le llega por
+  // /api/bot/context y el agente «sabe» lo que el cliente simulado aún no ha
+  // dicho (y el juez lo marca como alucinación). Cada caso empieza en blanco.
+  // La ficha se vacía por su puerta única (guardarraíl en ficha-guard.test).
+  await vaciarFicha(db, organizationId, contactId);
+  await db
+    .update(schema.contact)
+    .set({
+      name: persona.contactName,
+      nameSource: "perfil",
+      notes: null,
+      source: null,
+      aiPaused: false,
+      archivedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(
+      scoped(
+        schema.contact.organizationId,
+        organizationId,
+        eq(schema.contact.id, contactId)
+      )
+    );
+  return contactId;
 }
 
 async function failRun(
