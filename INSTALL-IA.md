@@ -16,7 +16,7 @@
 > generas secretos y solo necesitas el dominio. Es una ruta adicional: con
 > Coolify o con terminal, las Rutas A y B de abajo siguen igual.
 
-**Imagen**: `ghcr.io/kevinrivm/vocero-crm:2.13.0` (GitHub Container Registry,
+**Imagen**: `ghcr.io/kevinrivm/vocero-crm:2.14.0` (GitHub Container Registry,
 una etiqueta por versión, `linux/amd64`, escucha en el puerto `3000`).
 
 **Repositorio**: `https://github.com/kevinrivm/vocero-crm` (público, rama `main`,
@@ -95,12 +95,12 @@ enciende el agente en la pantalla Agente (solo se deja con Nea en línea).
    (`database` tipo `postgresql`), con la contraseña generada y base `vocero`.
    Anota su host interno (algo como `<uuid>:5432`).
 2. **Aplicación**: en el mismo proyecto, crea una app de tipo **Docker Image**
-   con la imagen `ghcr.io/kevinrivm/vocero-crm`, la etiqueta `2.13.0`, puerto
+   con la imagen `ghcr.io/kevinrivm/vocero-crm`, la etiqueta `2.14.0`, puerto
    expuesto `3000` y el dominio del usuario con HTTPS (MCP: `application`
    con `action: create_dockerimage`, el `project_uuid`, el
    `server_uuid` y el `environment_name` del proyecto,
    `docker_registry_image_name: ghcr.io/kevinrivm/vocero-crm`,
-   `docker_registry_image_tag: 2.13.0`, `ports_exposes: "3000"`,
+   `docker_registry_image_tag: 2.14.0`, `ports_exposes: "3000"`,
    `domains: https://<dominio>` e `instant_deploy: false`). Coolify descarga
    la imagen: no hay repositorio, GitHub App ni deploy keys que configurar, ni
    build en el VPS. No la despliegues todavía: primero el volumen y las
@@ -123,7 +123,7 @@ enciende el agente en la pantalla Agente (solo se deja con Nea en línea).
 6. **Despliega** y espera el healthcheck verde (`/api/health`; el start-period
    cubre las migraciones).
 7. **Verifica**: `https://<dominio>/api/health` responde
-   `{"ok":true,"version":"2.13.0",…}` y `https://<dominio>/login` carga. Si la
+   `{"ok":true,"version":"2.14.0",…}` y `https://<dominio>/login` carga. Si la
    respuesta trae `"mediaWritable"` (desde 1.5.0), `true`
    confirma que el volumen del paso 3 quedó bien montado.
 
@@ -166,7 +166,7 @@ docker compose up -d
   `BRAIN_HEALTH_URL` en el `.env` (valores en `docs/migrar-a-2.0.md`) y
   `docker compose up -d`.
 - Verifica: `docker compose ps` (tres servicios healthy, cuatro con Nea) y
-  `https://<dominio>/api/health` → `{"ok":true,"version":"2.13.0",…}` (`"mediaWritable":true` confirma el volumen).
+  `https://<dominio>/api/health` → `{"ok":true,"version":"2.14.0",…}` (`"mediaWritable":true` confirma el volumen).
 
 ## Ruta C — conector de Hostinger (sin terminal)
 
@@ -229,7 +229,7 @@ equivalente):
    esperado: `secrets` termina con `[secrets] generados`, `postgres`, `app` y
    `nea` quedan *healthy*, y `caddy` dice `certificate obtained successfully`.
    El primer arranque tarda 1–3 min (descarga de imágenes + migraciones).
-   Luego confirma `https://<dominio>/api/health` → `{"ok":true,"version":"2.13.0",…}`
+   Luego confirma `https://<dominio>/api/health` → `{"ok":true,"version":"2.14.0",…}`
    si tienes cómo abrir una URL; si no, bastan los logs.
 7. **Entregar.** Dale al usuario `https://<dominio>` y el
    [Cierre](#cierre-obligatorio-decirlo-al-usuario): **el primer usuario que
@@ -279,7 +279,7 @@ Cambios después (no hay edición en el Docker Manager):
 - App unhealthy al arrancar → revisa logs del contenedor: casi siempre es una
   variable faltante (la validación de entorno lista cuál) o la BD inaccesible.
 - Coolify no puede descargar la imagen → revisa la etiqueta: va sin `v`
-  (`2.13.0`, no `v2.13.0`). En un VPS ARM la imagen no corre: usa la variante
+  (`2.14.0`, no `v2.14.0`). En un VPS ARM la imagen no corre: usa la variante
   que construye desde el código.
 - `ENCRYPTION_KEY` inválida → debe ser EXACTAMENTE 32 bytes en base64
   (44 caracteres): regénérala con `openssl rand -base64 32`.
