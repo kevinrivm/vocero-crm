@@ -497,6 +497,13 @@ export const message = pgTable(
     editedAt: timestamp("edited_at"),
     /** 074 — El texto (o pie) con el que llegó, antes de la primera edición. */
     originalText: text("original_text"),
+    /**
+     * #196 — Hora (según Meta) en que quien lo mandó lo borró en WhatsApp;
+     * NULL = no se borró. El renglón se queda: la bandeja oculta el
+     * contenido, como WhatsApp, y el equipo puede abrir el original. Hoy solo
+     * lo manda WhatsApp en coexistencia (`type: "revoke"`).
+     */
+    deletedAt: timestamp("deleted_at"),
     waTimestamp: timestamp("wa_timestamp"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

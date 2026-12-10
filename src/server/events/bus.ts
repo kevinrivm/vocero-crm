@@ -39,6 +39,14 @@ export type SseEvent =
         originalText: string | null;
       };
     }
+  /**
+   * #196 — Quien lo mandó borró un mensaje en WhatsApp: la burbuja deja de
+   * enseñar el contenido.
+   */
+  | {
+      type: "message.deleted";
+      data: { conversationId: string; messageId: string; deletedAt: string };
+    }
   | { type: "conversation.updated"; data: { conversation: unknown } }
   /** 026 — alguien del equipo eliminó la conversación: se quita de la bandeja. */
   | {

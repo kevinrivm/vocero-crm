@@ -29,6 +29,7 @@
     "test:e2e:no-se-pierda": "node --env-file=.env scripts/e2e-que-no-se-pierda-nada.mjs",
     "test:e2e:una-respuesta": "node --env-file=.env scripts/e2e-una-respuesta.mjs",
     "test:e2e:la-ia-vuelve": "node --env-file=.env scripts/e2e-la-ia-vuelve.mjs",
+    "test:e2e:mensaje-eliminado": "node --env-file=.env scripts/e2e-mensaje-eliminado.mjs",
     "test:e2e:esperando": "node --env-file=.env scripts/e2e-esperando.mjs",
     "test:e2e:rafaga": "node --env-file=.env scripts/e2e-rafaga.mjs",
     "test:e2e:buscar-mensajes": "node --env-file=.env scripts/e2e-buscar-mensajes.mjs",
