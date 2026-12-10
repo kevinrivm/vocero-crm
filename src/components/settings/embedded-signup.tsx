@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { CheckCircle2, KeyRound, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Info, KeyRound, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,8 +54,16 @@ export type ResultadoEmbebido = {
   /** 082 — El número sigue en la app WhatsApp Business del teléfono. */
   coexistence?: boolean;
   generatedPin?: string;
+  /** 083 — `recuperadoDe`: el host del override ajeno que se quitó de la cuenta. */
   webhook: unknown;
 };
+
+/** 083 — El host al que iban los mensajes antes de conectar, si se quitó. */
+function recuperadoDe(webhook: unknown): string | null {
+  if (!webhook || typeof webhook !== "object") return null;
+  const host = (webhook as { recuperadoDe?: unknown }).recuperadoDe;
+  return typeof host === "string" && host ? host : null;
+}
 
 /** 082 — Lo que cambia en la app WhatsApp Business al conectarla (de la 218 de Cloud). */
 const CAMBIOS_EN_LA_APP = [
@@ -350,6 +358,15 @@ export function EmbeddedSignup({
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> Conectado {exito.displayPhoneNumber}.
               {exito.coexistence && " Sigue funcionando en la app WhatsApp Business de tu teléfono."}
             </p>
+            {recuperadoDe(exito.webhook) && (
+              <p className="flex items-start gap-2">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Tu cuenta mandaba los mensajes a {recuperadoDe(exito.webhook)}. Desde ahora llegan
+                  aquí; si ese servicio ya no lo usas, desconecta el número también ahí.
+                </span>
+              </p>
+            )}
             {exito.generatedPin && (
               <p className="flex items-start gap-2">
                 <KeyRound className="mt-0.5 h-4 w-4 shrink-0" />

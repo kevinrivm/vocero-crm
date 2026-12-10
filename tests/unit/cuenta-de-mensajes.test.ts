@@ -199,7 +199,8 @@ describe("registro del webhook en la Cuenta de mensajes", () => {
     conOverride("https://cerebro-ajeno.test/hook/secreto");
     respond({ success: true });
     numeroConfirmado();
-    expect(await registerWebhookForNumber(opts)).toMatchObject({
+    // 083 — Con la app del token conocida: el override es de ESTA app.
+    expect(await registerWebhookForNumber({ ...opts, appId: "app-1" })).toMatchObject({
       ok: true,
       messagingAccount: { ok: true, skipped: "override_ajeno", host: "cerebro-ajeno.test" },
     });
@@ -212,7 +213,7 @@ describe("registro del webhook en la Cuenta de mensajes", () => {
     conOverride(URL_PROPIA);
     respond({ success: true });
     numeroConfirmado();
-    expect(await registerWebhookForNumber({ ...opts, forzar: true })).toMatchObject({
+    expect(await registerWebhookForNumber({ ...opts, forzar: true, appId: "app-1" })).toMatchObject({
       ok: true,
       messagingAccount: { ok: true },
     });

@@ -312,6 +312,13 @@ export async function completarAltaEmbebida(input: {
     webhookUrl: webhookUrl("wa"),
     verifyToken: webhookVerifyToken(),
     messagingAccountId,
+    // 083 — Quien completa la ventana de Meta acaba de autorizar ESTA
+    // instancia para esa cuenta: un override ajeno que siga en la WABA (otra
+    // instancia que la conectó antes, Nea 1.x, una agencia) se quita, como
+    // «Recuperar el webhook». Respetarlo dejaba el número «conectado» sin
+    // recibir nada. El guardado manual sigue respetándolo.
+    forzar: true,
+    appId: input.app.appId,
   });
 
   return {
