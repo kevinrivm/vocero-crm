@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { esperaReintento } from "@/lib/avisos-sistema";
 import { registrarConexion } from "./estado-conexion";
 
@@ -67,8 +67,8 @@ export type EventHandlers = {
  * página al frente. El estado se reporta a la banda «sin conexión» (D5).
  */
 export function useEvents(handlers: EventHandlers): void {
-  const handlersRef = useRef(handlers);
-  handlersRef.current = handlers;
+  // Los oyentes se ponen una vez; cada evento lee los handlers del último render.
+  const actuales = useEffectEvent(() => handlers);
 
   useEffect(() => {
     let source: EventSource | null = null;
@@ -95,26 +95,26 @@ export function useEvents(handlers: EventHandlers): void {
       const es = new EventSource("/api/events");
       source = es;
 
-      listen(es, "message.new", (d) => handlersRef.current.onMessageNew?.(d as never));
+      listen(es, "message.new", (d) => actuales().onMessageNew?.(d as never));
       listen(es, "message.status", (d) =>
-        handlersRef.current.onMessageStatus?.(d as never)
+        actuales().onMessageStatus?.(d as never)
       );
-      listen(es, "message.media", (d) => handlersRef.current.onMessageMedia?.(d as never));
-      listen(es, "message.updated", (d) => handlersRef.current.onMessageUpdated?.(d as never));
-      listen(es, "note.new", (d) => handlersRef.current.onNoteNew?.(d as never));
-      listen(es, "note.deleted", (d) => handlersRef.current.onNoteDeleted?.(d as never));
+      listen(es, "message.media", (d) => actuales().onMessageMedia?.(d as never));
+      listen(es, "message.updated", (d) => actuales().onMessageUpdated?.(d as never));
+      listen(es, "note.new", (d) => actuales().onNoteNew?.(d as never));
+      listen(es, "note.deleted", (d) => actuales().onNoteDeleted?.(d as never));
       listen(es, "reaction.updated", (d) =>
-        handlersRef.current.onReactionUpdated?.(d as never)
+        actuales().onReactionUpdated?.(d as never)
       );
       listen(es, "conversation.updated", (d) =>
-        handlersRef.current.onConversationUpdated?.(d as never)
+        actuales().onConversationUpdated?.(d as never)
       );
       listen(es, "conversation.deleted", (d) =>
-        handlersRef.current.onConversationDeleted?.(d as never)
+        actuales().onConversationDeleted?.(d as never)
       );
-      listen(es, "lab.run", (d) => handlersRef.current.onLabRun?.(d as never));
+      listen(es, "lab.run", (d) => actuales().onLabRun?.(d as never));
       listen(es, "booking.updated", (d) =>
-        handlersRef.current.onBookingUpdated?.(d as never)
+        actuales().onBookingUpdated?.(d as never)
       );
 
       es.onerror = () => {
@@ -132,7 +132,7 @@ export function useEvents(handlers: EventHandlers): void {
         estado.abierta();
         if (hadError) {
           hadError = false;
-          handlersRef.current.onReconnect?.();
+          actuales().onReconnect?.();
         }
       };
     };
@@ -146,7 +146,7 @@ export function useEvents(handlers: EventHandlers): void {
         if (hadError) {
           hadError = false;
           estado.abierta();
-          handlersRef.current.onReconnect?.();
+          actuales().onReconnect?.();
         }
         return;
       }

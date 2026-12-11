@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, PanelRight } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
@@ -99,14 +99,18 @@ export function InboxClient({
       localStorage.setItem("vocero.panelOpen", String(open));
     }
   }, []);
+  // Las respuestas asíncronas preguntan «¿sigue abierta esta conversación?».
+  // Se actualiza al confirmar el render, no durante él (React 19 puede
+  // descartar un render).
   const selectedIdRef = useRef<string | null>(null);
-  selectedIdRef.current = selectedId;
+  useLayoutEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
   // 045 — El aviso sonoro no suena por la conversación que ya estás mirando.
   useEffect(() => {
     setConversacionAbierta(selectedId);
     return () => setConversacionAbierta(null);
   }, [selectedId]);
-  const lastFetchRef = useRef<string | null>(null);
   const tmpSeq = useRef(0);
   // Los envíos salen en fila: el compositor ya no espera, pero WhatsApp debe
   // recibir "hola" antes que el renglón siguiente. Sin esta cadena, dos POST
@@ -118,7 +122,6 @@ export function InboxClient({
     if (!res?.ok) return;
     const data = (await res.json()) as { conversations: ConversationDto[] };
     setConversations(data.conversations);
-    lastFetchRef.current = new Date().toISOString();
     // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
     publicarLista(data.conversations);
   }, []);
