@@ -129,8 +129,6 @@ export function BookingsClient({
   );
   const days = useMemo(() => (range ? datesOf(range) : []), [range]);
   const rangeKey = range ? keyOf(range) : null;
-  const rangeRef = useRef(rangeKey);
-  rangeRef.current = rangeKey;
 
   const load = useCallback(async (key: string) => {
     const [from, to] = key.split("|") as [string, string];
@@ -158,9 +156,11 @@ export function BookingsClient({
     setLoaded({ key, bookings: data.bookings, truncated: Boolean(data.truncated) });
   }, []);
 
+  // Depende del rango: al navegar, el `coalesce` del SSE se rehace y la
+  // recarga pendiente del rango viejo se cancela (la navegación ya carga).
   const reload = useCallback(async () => {
-    if (rangeRef.current) await load(rangeRef.current);
-  }, [load]);
+    if (rangeKey) await load(rangeKey);
+  }, [rangeKey, load]);
 
   useEffect(() => {
     if (rangeKey) void load(rangeKey);
@@ -170,9 +170,17 @@ export function BookingsClient({
   // lista Y la disponibilidad de toda la ventana; ahora una ráfaga de eventos
   // se paga con UNA consulta del rango visible, y la disponibilidad solo se
   // pide al abrir «Reprogramar».
-  const sse = useMemo(() => coalesce(() => void reload(), SSE_COALESCE_MS), [reload]);
-  useEffect(() => () => sse.cancel(), [sse]);
-  useEvents({ onBookingUpdated: sse.trigger, onReconnect: sse.trigger });
+  // El agrupador se arma en un efecto (no en el render): `load` usa una ref.
+  const sse = useRef<ReturnType<typeof coalesce> | null>(null);
+  useEffect(() => {
+    const c = coalesce(() => void reload(), SSE_COALESCE_MS);
+    sse.current = c;
+    return () => c.cancel();
+  }, [reload]);
+  useEvents({
+    onBookingUpdated: () => sse.current?.trigger(),
+    onReconnect: () => sse.current?.trigger(),
+  });
 
   // La URL dice lo que se está viendo: recargar o compartir abre ahí mismo.
   useEffect(() => {
@@ -386,7 +394,7 @@ export function BookingsClient({
                 weeklyHours={weeklyHours}
                 today={today}
                 nowMinutes={nowMinutes}
-                tzLabel={tzOffsetLabel(timezone, new Date(now ?? Date.now()))}
+                tzLabel={tzOffsetLabel(timezone, new Date(now ?? Date.parse(`${anchor}T12:00:00Z`)))}
                 selectedId={selectedId}
                 ready={ready}
                 onSelect={select}
@@ -422,7 +430,7 @@ export function BookingsClient({
             booking={selected}
             timezone={timezone}
             today={today}
-            nowMs={now ?? Date.now()}
+            nowMs={now ?? 0}
             onClose={closeDrawer}
             onAct={(body) => act(selected, body)}
             onRescheduled={(startUtc) => reveal(dayIsoInTz(new Date(startUtc), timezone))}

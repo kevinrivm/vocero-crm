@@ -54,12 +54,14 @@ export function AgentClient() {
   // «Quién responde»: se refresca solo, porque la última llamada del cerebro
   // externo y su /health cambian sin que nadie toque esta pantalla.
   const [brain, setBrain] = useState<BrainStatusDto | null>(null);
+  const [brainAt, setBrainAt] = useState(0);
 
   const loadBrain = useCallback(async () => {
     const b = await fetch("/api/agent/brain-status")
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     setBrain(b);
+    setBrainAt(Date.now());
   }, []);
 
   const refetch = useCallback(async () => {
@@ -187,7 +189,7 @@ export function AgentClient() {
 
       {brain && (
         <div className="mx-4 mt-4 sm:mx-6 sm:mt-6">
-          <BrainStatusCard status={brain} />
+          <BrainStatusCard status={brain} now={brainAt} />
         </div>
       )}
 

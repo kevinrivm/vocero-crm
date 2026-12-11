@@ -1,6 +1,5 @@
-import { FlatCompat } from "@eslint/eslintrc";
-
-const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
 const config = [
   {
@@ -15,9 +14,14 @@ const config = [
       ".tmp-*.mjs",
     ],
   },
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...nextVitals,
+  ...nextTs,
   {
     rules: {
+      // shortcut: React Hooks v7 (eslint-config-next 16) flags 45 existing
+      // setState-in-effect sites. Kept as a warning until spec 084 phase 2
+      // (PR B) fixes them; then drop this line.
+      "react-hooks/set-state-in-effect": "warn",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
