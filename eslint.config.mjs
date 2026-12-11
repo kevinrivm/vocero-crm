@@ -18,10 +18,6 @@ const config = [
   ...nextTs,
   {
     rules: {
-      // shortcut: React Hooks v7 (eslint-config-next 16) flags 45 existing
-      // setState-in-effect sites. Kept as a warning until spec 084 phase 2
-      // (PR B) fixes them; then drop this line.
-      "react-hooks/set-state-in-effect": "warn",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },

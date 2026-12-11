@@ -1,8 +1,9 @@
 # 084 — Reglas de React Hooks v7 (React Compiler) en verde
 
-**Status**: Fase 1 (PR A, rama `refactor/084-hooks-refs-purity`) hecha:
-`refs`, `purity` e `immutability` de vuelta en `error` sin hallazgos. Fase 2 y
-el piloto del compilador, pendientes. Sin migración.
+**Status**: Fases 1 (PR A) y 2 (PR B, rama `refactor/084-set-state-in-effect`)
+hechas: las cuatro reglas de React Hooks v7 en `error`, sin bloque `shortcut:`
+y con dos excepciones razonadas. El piloto del compilador (Fase 3), pendiente.
+Sin migración.
 
 ## Problema
 
@@ -161,6 +162,50 @@ verde.
 | `src/components/settings/templates-client.tsx:260` | `if (defaultOpen) setOpen(true);` |
 | `src/components/settings/tiktok-client.tsx:61` | `void refetch();` |
 | `src/components/settings/whatsapp-wizard.tsx:78` | `void refetch();` |
+
+### Lo que se hizo
+
+La regla vuelve a `error` y sale el bloque `shortcut:` de `eslint.config.mjs`.
+El plan de un hook de carga se mantuvo, pero al revisar sitio por sitio la
+clasificación cambió:
+
+- **Cargar al montar → `useCargar(cargar)`** (`src/components/use-cargar.ts`).
+  En todos, el estado se pone DESPUÉS de un `await`: no hay render en cascada,
+  pero la regla no ve el `await` dentro de la función. El hook deja escrito
+  ese contrato en un solo sitio. Los efectos que juntaban una carga con otra
+  cosa (limpieza al desmontar, el webhook de Canales, el detalle del
+  Laboratorio, la lista del menú, plantillas + sincronizar) se separaron.
+  `channels-client` empieza con `loading = true`: su carga sí lo encendía
+  antes del `await`.
+- **Valores del navegador al montar → `useEnCliente()`** y **el reloj de
+  la Agenda → `useReloj(ms)`** (`src/components/use-navegador.ts`), los dos
+  sobre `useSyncExternalStore`: el mismo doble pintado de la hidratación, sin
+  `setState`. El permiso de avisos, el sonido, la velocidad del audio, el panel
+  de la Bandeja y las preferencias y la vista de la Agenda pasan a «lo elegido
+  ?? lo leído al montar». `useReloj` redondea al minuto (la línea de «ahora»
+  ya se movía de minuto en minuto).
+- **Reiniciar con un prop → ajustar el estado en el render** (el patrón de
+  la documentación de React: guardar el prop anterior y comparar), o mover el
+  `setState` al handler que causa el cambio (`atajos-globales`: el buscador
+  reinicia la selección al teclear). En `contact-panel` el reinicio era
+  redundante: el panel ya se monta con `key` por conversación.
+- **Derivar en vez de sincronizar**: los resultados de la búsqueda de
+  mensajes guardan su `q` (`cargando` = la respuesta no es de esta búsqueda);
+  el resaltado del salto a un mensaje (079) se deriva y un temporizador lo
+  vence; `reacciones` ya no limpia la posición al cerrar; la banda «sin
+  conexión» usa un solo temporizador hasta los 4 s en vez de mirar el reloj
+  cada segundo; en la Agenda, `loading` sale de comparar el rango visible con
+  el cargado (las recargas del SSE y de «Reintentar» siguen encendiéndolo).
+- **Excepción con su razón (2)**: en `inbox-client`, abrir la conversación que
+  pide la URL o un aviso espera a que la lista la traiga, y `select` pide
+  mensajes y marca leído. No cabe en el render, y cambiar cómo la Bandeja
+  elige conversación queda fuera de esta limpieza. Llevan
+  `eslint-disable-next-line` con el porqué.
+
+Cambios de comportamiento, todos menores: el cajón del Pipeline ya no vuelve
+a pedir la ficha al cambiar el monto; un error de carga de la Agenda se ve
+solo en el rango que falló; el resaltado de un clic en una cita gana al del
+salto si coinciden.
 
 ## Fase 3 — Piloto del React Compiler (opcional)
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { useEnCliente } from "@/components/use-navegador";
 import { BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { permisoAvisos } from "./avisos-de-mensajes";
@@ -11,8 +12,10 @@ import { permisoAvisos } from "./avisos-de-mensajes";
  * a pedirlo es cosa de los ajustes del navegador, que es quien lo guarda).
  */
 export function BotonActivarAvisos({ className }: { className?: string }) {
-  const [permiso, setPermiso] = useState<ReturnType<typeof permisoAvisos>>("unsupported");
-  useEffect(() => setPermiso(permisoAvisos()), []);
+  const enCliente = useEnCliente();
+  const permisoAlMontar = useMemo(() => (enCliente ? permisoAvisos() : "unsupported"), [enCliente]);
+  const [permisoElegido, setPermiso] = useState<ReturnType<typeof permisoAvisos> | null>(null);
+  const permiso = permisoElegido ?? permisoAlMontar;
   if (permiso !== "default") return null;
   return (
     <button

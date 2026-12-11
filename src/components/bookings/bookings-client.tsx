@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
+import { useEnCliente, useReloj } from "@/components/use-navegador";
 import { useEvents } from "@/components/use-events";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -55,6 +57,13 @@ const SSE_COALESCE_MS = 250;
 
 type Loaded = { key: string; bookings: Booking[]; truncated: boolean };
 
+/** La última vista usada; si no hay, la que cabe en la pantalla. */
+function vistaGuardada(): CalendarView {
+  const stored = readPref(VIEW_KEY);
+  if (isCalendarView(stored)) return stored;
+  return window.matchMedia("(max-width: 767px)").matches ? "dia" : "semana";
+}
+
 function readPref(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -88,40 +97,45 @@ export function BookingsClient({
 }) {
   // La vista se resuelve al montar (URL › última usada › tamaño de pantalla):
   // el servidor no sabe si esto es un celular.
-  const [view, setView] = useState<CalendarView | null>(null);
+  const enCliente = useEnCliente();
+  const inicio = useMemo(
+    () =>
+      enCliente
+        ? {
+            cancelled: readPref(CANCELLED_KEY) === "1",
+            tests: readPref(TESTS_KEY) === "1",
+            view: initialView ?? vistaGuardada(),
+          }
+        : null,
+    [enCliente, initialView]
+  );
+  const [vistaElegida, setView] = useState<CalendarView | null>(null);
+  // Otra vista en la URL manda sobre la que se eligió antes (084: en el render).
+  const [vistaInicialVista, setVistaInicialVista] = useState(initialView);
+  if (initialView !== vistaInicialVista) {
+    setVistaInicialVista(initialView);
+    setView(null);
+  }
+  const view = vistaElegida ?? inicio?.view ?? null;
   const [anchor, setAnchor] = useState(initialDate);
   const [listTo, setListTo] = useState<string | null>(initialListTo);
   const [timezone, setTimezone] = useState(initialTimezone);
   const [weeklyHours, setWeeklyHours] = useState(initialWeeklyHours);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [showCancelled, setShowCancelled] = useState(false);
-  const [showTests, setShowTests] = useState(false);
+  // Cargando = el rango visible aún no llega (derivado) o una recarga en curso.
+  const [recargando, setRecargando] = useState(false);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [cancelledElegido, setShowCancelled] = useState<boolean | null>(null);
+  const [testsElegido, setShowTests] = useState<boolean | null>(null);
+  const showCancelled = cancelledElegido ?? inicio?.cancelled ?? false;
+  const showTests = testsElegido ?? inicio?.tests ?? false;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Booking | null>(null);
   const [blockDraft, setBlockDraft] = useState<{ day: string; time: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [now, setNow] = useState<number | null>(null);
+  // La línea de "ahora" y el resaltado de hoy se mueven solos (cada minuto).
+  const now = useReloj(60_000);
   const seq = useRef(0);
-
-  useEffect(() => {
-    setShowCancelled(readPref(CANCELLED_KEY) === "1");
-    setShowTests(readPref(TESTS_KEY) === "1");
-    const stored = readPref(VIEW_KEY);
-    setView(
-      initialView ??
-        (isCalendarView(stored)
-          ? stored
-          : window.matchMedia("(max-width: 767px)").matches
-            ? "dia"
-            : "semana")
-    );
-    // La línea de "ahora" y el resaltado de hoy se mueven solos.
-    setNow(Date.now());
-    const t = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(t);
-  }, [initialView]);
 
   const range = useMemo(
     () => (view ? visibleRange(view, anchor, listTo) : null),
@@ -130,10 +144,10 @@ export function BookingsClient({
   const days = useMemo(() => (range ? datesOf(range) : []), [range]);
   const rangeKey = range ? keyOf(range) : null;
 
-  const load = useCallback(async (key: string) => {
+  const load = useCallback(async (key: string, indicador: boolean) => {
     const [from, to] = key.split("|") as [string, string];
     const id = ++seq.current;
-    setLoading(true);
+    if (indicador) setRecargando(true);
     const res = await fetch(`/api/bookings?from=${from}&to=${to}`).catch(() => null);
     const data = res?.ok
       ? ((await res.json().catch(() => null)) as {
@@ -145,12 +159,12 @@ export function BookingsClient({
       : null;
     // Varias navegaciones seguidas: solo se pinta la respuesta del último rango.
     if (id !== seq.current) return;
-    setLoading(false);
+    setRecargando(false);
     if (!data) {
-      setLoadError(true);
+      setFallo(key);
       return;
     }
-    setLoadError(false);
+    setFallo(null);
     setTimezone(data.timezone);
     setWeeklyHours(data.weeklyHours);
     setLoaded({ key, bookings: data.bookings, truncated: Boolean(data.truncated) });
@@ -159,12 +173,16 @@ export function BookingsClient({
   // Depende del rango: al navegar, el `coalesce` del SSE se rehace y la
   // recarga pendiente del rango viejo se cancela (la navegación ya carga).
   const reload = useCallback(async () => {
-    if (rangeKey) await load(rangeKey);
+    if (rangeKey) await load(rangeKey, true);
   }, [rangeKey, load]);
 
-  useEffect(() => {
-    if (rangeKey) void load(rangeKey);
+  // Navegar carga el rango nuevo; mientras, `loading` sale de comparar llaves.
+  const cargarRango = useCallback(async () => {
+    if (rangeKey) await load(rangeKey, false);
   }, [rangeKey, load]);
+  useCargar(cargarRango);
+  const loadError = fallo !== null && fallo === rangeKey;
+  const loading = recargando || (rangeKey !== null && loaded?.key !== rangeKey && !loadError);
 
   // La agenda cambia también cuando agenda la IA. Antes cada evento pedía la
   // lista Y la disponibilidad de toda la ventana; ahora una ráfaga de eventos
