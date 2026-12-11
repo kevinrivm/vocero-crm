@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
   // (abajo a la izquierda) y tapaba el clic. Solo existe en dev; los errores
   // de compilación se siguen mostrando en su panel.
   devIndicators: false,
+  experimental: {
+    agentUpgrade: "latest",
+  },
   // Se congelan al construir: lo que queda aquí va dentro del binario y no
   // cambia en tiempo de ejecución. El commit solo se congela si `SOURCE_COMMIT`
   // llega AL BUILD (build arg `SOURCE_COMMIT`; con docker compose,
