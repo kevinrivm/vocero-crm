@@ -69,7 +69,8 @@ export async function resolverOrganizacion(
       // Los estados de plantillas llegan a nivel WABA, sin número.
       return porNumero ?? primera(entries.map((e) => e.id), b.porWabaId);
     }
-    case "meta_instagram": {
+    case "meta_instagram":
+    case "meta_instagram_firmado": {
       const entries = (payload as { entry?: { id?: string }[] }).entry ?? [];
       return primera(entries.map((e) => e.id), b.porIgUserId);
     }

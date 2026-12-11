@@ -27,9 +27,10 @@ export async function recibirEvento(
   try {
     organizationId = await resolverOrganizacion(fuente, payload);
     if (!organizationId) {
+      const fuenteSinPersistir = fuente === "meta_instagram_firmado" ? "meta_instagram" : fuente;
       after(async () => {
         try {
-          await procesarFuente(fuente, payload);
+          await procesarFuente(fuenteSinPersistir, payload);
         } catch (err) {
           console.error(`[${etiqueta}] error procesando un evento sin organización:`, resumen(err));
         }

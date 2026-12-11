@@ -2,6 +2,7 @@ import { and, eq, or } from "drizzle-orm";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { scoped } from "@/lib/db/tenant";
 import { normalizeMx } from "@/lib/meta/client";
 import type { WebhookMessage, WebhookValue } from "@/server/inbox/webhook";
 
@@ -35,6 +36,8 @@ export type ResolvedIdentity = {
   phone: string | null;
   waUserId: string | null;
   profileName: string | null;
+  /** Meta directo: consulta opcional solo para un contacto de Instagram sin nombre. */
+  cargarPerfilInstagram?: () => Promise<string | null>;
 };
 
 /**
@@ -183,6 +186,8 @@ export async function getOrCreateContactByIdentity(
   // exclusiva de WhatsApp, asi que en ellos la busqueda es directa por
   // identidad dentro de su canal.
   if (channel !== "whatsapp") {
+    const respaldo = channelFallback(channel);
+    const cargarPerfil = channel === "instagram" ? resolved.cargarPerfilInstagram : undefined;
     const found = await db
       .select()
       .from(schema.contact)
@@ -203,8 +208,15 @@ export async function getOrCreateContactByIdentity(
           .where(eq(schema.contact.id, existingIg.id));
         existingIg.archivedAt = null;
       }
-      return { contact: existingIg, isNew: false };
+      const nombre = cargarPerfil && esRespaldoDePerfil(existingIg, respaldo)
+        ? await cargarPerfil()
+        : null;
+      const contact = nombre
+        ? await actualizarNombreProvisional(organizationId, existingIg, respaldo, nombre)
+        : existingIg;
+      return { contact, isNew: false };
     }
+    const nombreConsultado = (await cargarPerfil?.()) ?? null;
     const createdIg = await db
       .insert(schema.contact)
       .values({
@@ -214,7 +226,7 @@ export async function getOrCreateContactByIdentity(
         waIdentity: resolved.identity,
         phone: null,
         waUserId: null,
-        name: resolved.profileName?.trim() || channelFallback(channel),
+        name: resolved.profileName?.trim() || nombreConsultado || respaldo,
       })
       .onConflictDoNothing({
         target: [
@@ -238,7 +250,10 @@ export async function getOrCreateContactByIdentity(
       .limit(1);
     const contactIg = racedIg[0];
     if (!contactIg) throw new Error("contacto no encontrado tras upsert");
-    return { contact: contactIg, isNew: false };
+    const contact = nombreConsultado && esRespaldoDePerfil(contactIg, respaldo)
+      ? await actualizarNombreProvisional(organizationId, contactIg, respaldo, nombreConsultado)
+      : contactIg;
+    return { contact, isNew: false };
   }
 
   const existing = await findWhatsappContact(organizationId, resolved);
@@ -325,4 +340,31 @@ function displayFallback(resolved: ResolvedIdentity): string {
  */
 function channelFallback(channel: Channel): string {
   return `Contacto de ${CHANNEL_LABEL[channel] ?? channel}`;
+}
+
+type Contacto = typeof schema.contact.$inferSelect;
+
+function esRespaldoDePerfil(contacto: Contacto, respaldo: string): boolean {
+  return contacto.nameSource === "perfil" && contacto.name === respaldo;
+}
+
+async function actualizarNombreProvisional(
+  organizationId: string,
+  contacto: Contacto,
+  respaldo: string,
+  nombre: string
+): Promise<Contacto> {
+  const [actualizado] = await getDb()
+    .update(schema.contact)
+    .set({ name: nombre, updatedAt: new Date() })
+    .where(scoped(
+      schema.contact.organizationId,
+      organizationId,
+      eq(schema.contact.id, contacto.id),
+      // La persona puede haber renombrado el contacto mientras respondía Meta.
+      eq(schema.contact.nameSource, "perfil"),
+      eq(schema.contact.name, respaldo)
+    ))
+    .returning();
+  return actualizado ?? contacto;
 }
