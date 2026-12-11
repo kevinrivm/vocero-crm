@@ -28,6 +28,8 @@ export async function procesarFuente(
       return procesarWhatsapp(payload as WebhookPayload);
     case "meta_instagram":
       return processMetaInstagramPayload(payload);
+    case "meta_instagram_firmado":
+      return processMetaInstagramPayload(payload, { firmaVerificada: true });
     case "meta_messenger":
       return processMetaPagePayload(payload);
     case "zernio":

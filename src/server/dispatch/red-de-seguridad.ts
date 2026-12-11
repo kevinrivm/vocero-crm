@@ -4,6 +4,7 @@ import { scoped } from "@/lib/db/tenant";
 import { getEnv } from "@/lib/env";
 import { leerConfigDespacho } from "@/server/brains/config";
 import { rafagaDe } from "@/server/brains/deliver";
+import { fechaMensajeParaDespacho } from "@/server/brains/fecha-mensaje";
 import { windowMsFor } from "@/server/channels/capabilities";
 import { todoEsCierre } from "@/server/dispatch/cierres";
 import { encolarDespacho, type FilaDespacho } from "@/server/dispatch/outbox";
@@ -194,6 +195,13 @@ async function leer(fila: FilaDespacho, ahora: Date) {
     )
     .limit(1);
 
+  const [conv] = await db
+    .select()
+    .from(schema.conversation)
+    .where(scoped(schema.conversation.organizationId, org, eq(schema.conversation.id, fila.conversationId)))
+    .limit(1);
+  const fechaMensaje = fechaMensajeParaDespacho(conv?.channel);
+
   /**
    * Respondido = salió algo DESPUÉS de la entrega. No desde que se creó el
    * despacho: en la ventana de agrupado puede salir la respuesta al turno
@@ -208,15 +216,9 @@ async function leer(fila: FilaDespacho, ahora: Date) {
         org,
         eq(schema.message.conversationId, fila.conversationId),
         eq(schema.message.direction, "out"),
-        sql`${schema.message.createdAt} > ${entregado}`
+        sql`${fechaMensaje} > ${entregado}`
       )
     )
-    .limit(1);
-
-  const [conv] = await db
-    .select()
-    .from(schema.conversation)
-    .where(scoped(schema.conversation.organizationId, org, eq(schema.conversation.id, fila.conversationId)))
     .limit(1);
 
   const [perfil] = await db
@@ -236,10 +238,10 @@ async function leer(fila: FilaDespacho, ahora: Date) {
         eq(schema.message.direction, "out")
       )
     )
-    .orderBy(desc(schema.message.createdAt))
+    .orderBy(desc(fechaMensaje))
     .limit(1);
 
-  const pendientes = conv ? await rafagaDe(org, conv.id, fila.messageIds ?? []) : [];
+  const pendientes = conv ? await rafagaDe(org, conv.id, fila.messageIds ?? [], conv.channel) : [];
   return {
     pendientes,
     decision: decidir({

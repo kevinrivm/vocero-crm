@@ -8,10 +8,12 @@ import {
   pideCallarSiSuperado,
 } from "@/server/bot/respuesta";
 import { despachoDe, despachoSuperado } from "@/server/dispatch/outbox";
-import { SendError, sendText } from "@/server/inbox/send";
+import { IaPausadaEnEnvio, SendError, sendText } from "@/server/inbox/send";
 import { guardarRespuestaDePrueba } from "@/server/lab/sandbox";
 
 export const dynamic = "force-dynamic";
+
+const iaPausada = () => apiError(409, "ai_paused", "La IA está en pausa en esta conversación");
 
 /**
  * Envío del cerebro externo A TRAVÉS del CRM: el token de WhatsApp nunca sale
@@ -92,7 +94,7 @@ export async function POST(req: Request) {
   }
 
   if (!conv.aiEnabled || conv.handoffAt) {
-    return apiError(409, "ai_paused", "La IA está en pausa en esta conversación");
+    return iaPausada();
   }
   if (conv.isTest) {
     const guardada = await guardarRespuestaDePrueba({
@@ -112,6 +114,7 @@ export async function POST(req: Request) {
     });
     return Response.json({ messageId: result.messageId });
   } catch (err) {
+    if (err instanceof IaPausadaEnEnvio) return iaPausada();
     if (err instanceof SendError) {
       if (err.code === "window_closed") {
         return apiError(409, "window_closed", err.message);
