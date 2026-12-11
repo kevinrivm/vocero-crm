@@ -43,9 +43,8 @@ export function EmojiPicker({
   const id = useId();
   const visible = open && !disabled;
 
-  useEffect(() => {
-    if (disabled) setOpen(false);
-  }, [disabled]);
+  // Deshabilitado lo cierra: al volver a habilitarse no reaparece abierto.
+  if (disabled && open) setOpen(false);
 
   useEffect(() => {
     if (!visible) return;

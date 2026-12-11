@@ -116,10 +116,8 @@ export function BotonReaccionar({
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
   useLayoutEffect(() => {
-    if (!abierto) {
-      setPos(null);
-      return;
-    }
+    // Cerrado no se pinta el panel; al abrir, `colocar` lo mide antes de pintar.
+    if (!abierto) return;
     const colocar = () => {
       const r = boton.current?.getBoundingClientRect();
       if (!r) return;

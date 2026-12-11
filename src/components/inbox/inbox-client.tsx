@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEnCliente } from "@/components/use-navegador";
+import { useCargar } from "@/components/use-cargar";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, PanelRight } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
@@ -82,15 +84,18 @@ export function InboxClient({
   // Arranca cerrado: en pantallas angostas el panel de detalles es un cajón
   // ENCIMA del hilo, así que abrirlo por defecto taparía la conversación. El
   // efecto de abajo lo abre solo si de veras hay tres columnas de ancho.
-  const [panelOpen, setPanelOpen] = useState(false);
+  // El panel abierto es preferencia de escritorio: se lee una vez, ya en el navegador.
+  const enCliente = useEnCliente();
+  const panelAlMontar = useMemo(
+    () => enCliente && isWideEnoughForPanel() && localStorage.getItem("vocero.panelOpen") !== "false",
+    [enCliente]
+  );
+  const [panelElegido, setPanelOpen] = useState<boolean | null>(null);
+  const panelOpen = panelElegido ?? panelAlMontar;
   // Se incrementa con cada evento SSE que puede cambiar la etapa/lead o el
   // estado del agente: el panel de detalles lo observa y refetch en vivo.
   const [detailRev, setDetailRev] = useState(0);
 
-  useEffect(() => {
-    if (!isWideEnoughForPanel()) return;
-    setPanelOpen(localStorage.getItem("vocero.panelOpen") !== "false");
-  }, []);
   const togglePanel = useCallback((open: boolean) => {
     setPanelOpen(open);
     // La preferencia es de escritorio: abrir el cajón en el teléfono no debe
@@ -99,14 +104,18 @@ export function InboxClient({
       localStorage.setItem("vocero.panelOpen", String(open));
     }
   }, []);
+  // Las respuestas asíncronas preguntan «¿sigue abierta esta conversación?».
+  // Se actualiza al confirmar el render, no durante él (React 19 puede
+  // descartar un render).
   const selectedIdRef = useRef<string | null>(null);
-  selectedIdRef.current = selectedId;
+  useLayoutEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
   // 045 — El aviso sonoro no suena por la conversación que ya estás mirando.
   useEffect(() => {
     setConversacionAbierta(selectedId);
     return () => setConversacionAbierta(null);
   }, [selectedId]);
-  const lastFetchRef = useRef<string | null>(null);
   const tmpSeq = useRef(0);
   // Los envíos salen en fila: el compositor ya no espera, pero WhatsApp debe
   // recibir "hola" antes que el renglón siguiente. Sin esta cadena, dos POST
@@ -118,7 +127,6 @@ export function InboxClient({
     if (!res?.ok) return;
     const data = (await res.json()) as { conversations: ConversationDto[] };
     setConversations(data.conversations);
-    lastFetchRef.current = new Date().toISOString();
     // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
     publicarLista(data.conversations);
   }, []);
@@ -153,9 +161,7 @@ export function InboxClient({
     if (selectedIdRef.current === conversationId) setEventos(data.eventos);
   }, []);
 
-  useEffect(() => {
-    void refetchConversations();
-  }, [refetchConversations]);
+  useCargar(refetchConversations);
 
   const select = useCallback(
     (id: string) => {
@@ -212,8 +218,12 @@ export function InboxClient({
   // 056 — Al tocar un aviso del sistema: /inbox?conversation=<id>. Se aplica
   // una vez por aviso; si no, cada refresco de la lista volvería a saltar ahí.
   const conversationParam = searchParams.get("conversation");
-  const [pedida, setPedida] = useState<string | null>(null);
-  useEffect(() => setPedida(conversationParam), [conversationParam]);
+  const [pedida, setPedida] = useState<string | null>(conversationParam);
+  const [paramVisto, setParamVisto] = useState(conversationParam);
+  if (conversationParam !== paramVisto) {
+    setParamVisto(conversationParam);
+    setPedida(conversationParam);
+  }
   useEffect(() => {
     const alPedir = (e: Event) => setPedida((e as CustomEvent<string>).detail);
     window.addEventListener(EVENTO_ABRIR_CONVERSACION, alPedir);
@@ -221,12 +231,17 @@ export function InboxClient({
   }, []);
   useEffect(() => {
     if (!pedida || !conversations?.some((c) => c.id === pedida)) return;
+    // Abrir es efecto (pide mensajes, marca leído): espera a que la lista
+    // traiga la conversación, y eso solo se sabe después de pintar.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPedida(null);
     if (selectedIdRef.current !== pedida) select(pedida);
   }, [pedida, conversations, select]);
   useEffect(() => {
     if (!contactParam || selectedIdRef.current) return;
     const match = conversations?.find((c) => c.contact.id === contactParam);
+    // Igual que arriba: `select` pide mensajes y marca leído, no cabe en el render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (match) select(match.id);
   }, [contactParam, conversations, select]);
 

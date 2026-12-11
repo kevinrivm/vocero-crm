@@ -1,0 +1,7 @@
+# DS-0002 "Image user should not be 'root'" (Dockerfile, etapa runner).
+# Es a propósito: la imagen arranca como root SOLO para que
+# vocero-entrypoint.sh deje /data escribible (Coolify y Railway montan el
+# volumen como root) y baja al usuario `vocero` con su-exec antes de correr la
+# app. Poner `USER vocero` devolvería los EACCES al guardar adjuntos (#40).
+# Arrancado con `--user`, el entrypoint también funciona.
+DS-0002

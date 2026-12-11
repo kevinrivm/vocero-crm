@@ -1,1 +1,2 @@
-export { dynamic, GET, POST } from "../../v1/chat/completions/route";
+export const dynamic = "force-dynamic";
+export { GET, POST } from "../../v1/chat/completions/route";

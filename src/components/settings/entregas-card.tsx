@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { AlertTriangle, CheckCircle2, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,9 +43,7 @@ export function EntregasCard() {
     if (res?.ok) setEstado((await res.json()) as Entregas);
   }, []);
 
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
+  useCargar(cargar);
 
   const enReintento = (estado?.pendientes ?? 0) > 0;
   useEffect(() => {
