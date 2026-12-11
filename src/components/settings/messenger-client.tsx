@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { AlertTriangle, CheckCircle2, Copy, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -91,9 +92,7 @@ export function MessengerClient() {
     setLoaded(true);
   }, []);
 
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
+  useCargar(refetch);
 
   /** Fuente Meta. Con Zernio guarda `ZernioConnect` (023). */
   async function save() {

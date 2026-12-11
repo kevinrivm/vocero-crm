@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEnCliente } from "@/components/use-navegador";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, Bell, BellOff, LogOut, X } from "lucide-react";
@@ -107,7 +109,10 @@ export function AppNav({
   const [unread, setUnread] = useState(0);
   // 045 — Chats con algo sin leer: es lo que WhatsApp cuenta en la pestaña.
   const [chats, setChats] = useState(0);
-  const [sonido, setSonido] = useState(true);
+  const enCliente = useEnCliente();
+  const sonidoAlMontar = useMemo(() => (enCliente ? sonidoActivado() : true), [enCliente]);
+  const [sonidoElegido, setSonido] = useState<boolean | null>(null);
+  const sonido = sonidoElegido ?? sonidoAlMontar;
 
   const contar = useCallback((lista: ConversacionDeLista[]) => {
     setUnread(lista.reduce((a, c) => a + c.unreadCount, 0));
@@ -137,11 +142,12 @@ export function AppNav({
   useEffect(() => alPublicarLista(contar), [contar]);
   // Al salir de la Bandeja, el contador vuelve a depender del menú.
   useEffect(() => alDesmontarBandeja(() => void pedirLista()), [pedirLista]);
-  useEffect(() => {
-    if (!bandejaMontada()) void pedirLista();
+  // Con la Bandeja abierta, su lista ya llega por `alPublicarLista`.
+  const cargarSiHaceFalta = useCallback(async () => {
+    if (!bandejaMontada()) await pedirLista();
   }, [pedirLista]);
+  useCargar(cargarSiHaceFalta);
 
-  useEffect(() => setSonido(sonidoActivado()), []);
 
   // 077 — Respaldo de baja frecuencia, por si se perdió un evento del tiempo
   // real fuera de la Bandeja (ella relee la suya al reconectar). Solo con la

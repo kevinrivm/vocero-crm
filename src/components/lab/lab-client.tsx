@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -90,13 +91,12 @@ export function LabClient() {
     setDetail((await res.json()) as { run: Run; cases: Case[] });
   }, []);
 
-  useEffect(() => {
-    void refetchRuns();
-  }, [refetchRuns]);
+  useCargar(refetchRuns);
 
-  useEffect(() => {
-    if (selectedRunId) void refetchDetail(selectedRunId);
+  const cargarDetalle = useCallback(async () => {
+    if (selectedRunId) await refetchDetail(selectedRunId);
   }, [selectedRunId, refetchDetail]);
+  useCargar(cargarDetalle);
 
   useEvents({
     onLabRun: (data) => {
