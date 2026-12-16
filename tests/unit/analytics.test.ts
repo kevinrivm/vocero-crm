@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { comparable, delta, MIN_SAMPLE, rate } from "@/lib/analytics";
-import { armarEmbudo, clasificarCierres, motivosDePerdida, type Desenlace } from "@/server/analytics/sales";
+import { armarEmbudo, clasificarCierres, motivosDePerdida, ventasPorUsuario, type Desenlace } from "@/server/analytics/sales";
 import { MAX_ANUNCIOS, unirAnuncios, unirFuentes } from "@/server/analytics/ads";
 import { escalaLimpia, etiqueta } from "@/components/results/time-bars";
 
@@ -60,6 +60,8 @@ const desenlace = (d: Partial<Desenlace> & Pick<Desenlace, "leadId" | "kind">): 
   lossReason: null,
   amountCents: null,
   currency: null,
+  actorUserId: null,
+  actorNombre: null,
   ...d,
 });
 
@@ -99,6 +101,29 @@ describe("motivosDePerdida", () => {
     expect(m).toEqual([
       { reason: "precio", label: "Le pareció caro", count: 2 },
       { reason: "sin_registro", label: "Sin motivo registrado", count: 1 },
+    ]);
+  });
+});
+
+describe("ventasPorUsuario", () => {
+  it("agrupa ventas ganadas por usuario con su nombre, y null como 'Sin atribuir'", () => {
+    const desenlaces = [
+      // 100 MXN por Juan
+      desenlace({ leadId: "l1", kind: "won", amountCents: 10_000, currency: "MXN", actorUserId: "u1", actorNombre: "Juan" }),
+      // 200 MXN por Juan (suma)
+      desenlace({ leadId: "l2", kind: "won", amountCents: 20_000, currency: "MXN", actorUserId: "u1", actorNombre: "Juan" }),
+      // 50 MXN por Ana
+      desenlace({ leadId: "l3", kind: "won", amountCents: 5_000, currency: "MXN", actorUserId: "u2", actorNombre: "Ana" }),
+      // Perdido, no cuenta
+      desenlace({ leadId: "l4", kind: "lost", lossReason: "precio" }),
+      // Ganado sin usuario atribuible: 75 MXN
+      desenlace({ leadId: "l5", kind: "won", amountCents: 7_500, currency: "MXN", actorUserId: null, actorNombre: null }),
+    ];
+    const ventas = ventasPorUsuario(desenlaces, "MXN");
+    expect(ventas).toEqual([
+      { actorUserId: "u1", actorNombre: "Juan", valor: 300 },
+      { actorUserId: "u2", actorNombre: "Ana", valor: 50 },
+      { actorUserId: null, actorNombre: "Sin atribuir", valor: 75 },
     ]);
   });
 });

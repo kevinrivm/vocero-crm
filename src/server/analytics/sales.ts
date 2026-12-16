@@ -124,6 +124,8 @@ export type Desenlace = {
   lossReason: LossReason | null;
   amountCents: number | null;
   currency: string | null;
+  actorUserId: string | null;
+  actorNombre: string | null;
 };
 
 /**
@@ -150,9 +152,12 @@ async function desenlacesDelPeriodo(
       lossReason: schema.leadStageEvent.lossReason,
       amountCents: schema.lead.amountCents,
       currency: schema.lead.currency,
+      actorUserId: schema.leadStageEvent.actorUserId,
+      actorNombre: schema.user.name,
     })
     .from(schema.leadStageEvent)
     .innerJoin(schema.lead, eq(schema.lead.id, schema.leadStageEvent.leadId))
+    .leftJoin(schema.user, eq(schema.leadStageEvent.actorUserId, schema.user.id))
     .where(
       scoped(
         schema.leadStageEvent.organizationId,
@@ -500,6 +505,61 @@ export function motivosDePerdida(desenlaces: Desenlace[]): LossReasonRowDto[] {
   }
 
   return [...acc.values()].sort((a, b) => b.count - a.count);
+}
+
+/**
+ * Ventas por usuario: agrupa las ventas ganadas por el usuario que atribuyó
+ * el cierre. Solo cuenta los importes en la moneda del negocio.
+ */
+export function ventasPorUsuario(
+  desenlaces: Desenlace[],
+  businessCurrency: string
+): { actorUserId: string | null; actorNombre: string | null; valor: number }[] {
+  const acc = new Map<
+    string | null,
+    { actorUserId: string | null; actorNombre: string | null; valor: number }
+  >();
+
+  for (const d of desenlaces) {
+    if (d.kind !== "won") continue;
+    if (!sumable({ amountCents: d.amountCents, currency: d.currency }, businessCurrency))
+      continue;
+
+    const key = d.actorUserId;
+    const existing = acc.get(key);
+    const valor = (d.amountCents ?? 0) / 100;
+
+    if (existing) {
+      existing.valor += valor;
+    } else {
+      acc.set(key, {
+        actorUserId: d.actorUserId,
+        actorNombre: d.actorNombre ?? "Sin atribuir",
+        valor,
+      });
+    }
+  }
+
+  const result: { actorUserId: string | null; actorNombre: string | null; valor: number }[] = [];
+  const seenUserId = new Set<string | null>();
+
+  for (const d of desenlaces) {
+    if (d.kind !== "won") continue;
+    if (!sumable({ amountCents: d.amountCents, currency: d.currency }, businessCurrency))
+      continue;
+
+    const key = d.actorUserId;
+    if (seenUserId.has(key)) continue;
+    seenUserId.add(key);
+
+    const row = acc.get(key);
+    if (row) {
+      // Preserve insertion order by first appearance
+      result.push(row);
+    }
+  }
+
+  return result;
 }
 
 /**
