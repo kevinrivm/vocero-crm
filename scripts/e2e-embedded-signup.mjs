@@ -584,10 +584,11 @@ async function enElNavegador() {
     // 083 — la cuenta venía de otra instancia con la MISMA app de Meta: su
     // override sí desvía lo nuestro; el alta lo quita y la tarjeta lo dice.
     const appDelAlta = modoAjustes ? APP_ID : (process.env.META_APP_ID ?? "");
+    const hostAnterior = "otra-ui.ejemplo.test";
     await fetch(`${BASE}/api/dev/wa-mock/graph/v25.0/${WABA_COEX_UI}/subscribed_apps`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer EAAG-app-${appDelAlta}-x` },
-      body: JSON.stringify({ override_callback_uri: "https://otra-ui.ejemplo.test/api/webhooks/wa/secreto-ui" }),
+      body: JSON.stringify({ override_callback_uri: `https://${hostAnterior}/api/webhooks/wa/secreto-ui` }),
     });
     const coex = await paginaDeAjustes(browser, ALTA_COEX);
     const botonCoex = coex.page.getByRole("button", { name: texto("Conectar con Meta", "Conectar com a Meta") });
@@ -603,7 +604,8 @@ async function enElNavegador() {
     ok("sin PIN que mostrar", !textoCoex.includes(texto("PIN de verificación", "PIN da verificação")), textoCoex);
     ok(
       "083: avisa que los mensajes iban a la otra instancia y ahora llegan aquí",
-      textoCoex.includes(texto("mandaba los mensajes a otra-ui.ejemplo.test", "enviava as mensagens para outra-ui.ejemplo.test")) && !textoCoex.includes("secreto-ui"),
+      textoCoex.includes(`${texto("mandaba los mensajes a", "enviava as mensagens para")} ${hostAnterior}`) &&
+        !textoCoex.includes("secreto-ui"),
       textoCoex
     );
     const hooksUi = (await api("/api/dev/wa-mock/webhooks")).json ?? {};
