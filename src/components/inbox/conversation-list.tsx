@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n-provider";
+
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
@@ -59,6 +61,8 @@ function InboxEmptyState({
   onSeeded: () => void;
   channels: readonly Channel[];
 }) {
+  const { t: tr } = useI18n();
+
   const [seeding, setSeeding] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -76,8 +80,8 @@ function InboxEmptyState({
     <EmptyState
       icon={Inbox}
       className="h-full"
-      title="Sin conversaciones todavía"
-      description={emptyInboxDescription(channels.map((ch) => CHANNEL_LABEL[ch]))}
+      title={tr("Sin conversaciones todavía")}
+      description={emptyInboxDescription(channels.map((ch) => CHANNEL_LABEL[ch]), tr.locale)}
       action={
         !failed && (
           <Button
@@ -87,7 +91,7 @@ function InboxEmptyState({
             onClick={() => void seed()}
           >
             <Sparkles className="h-4 w-4" strokeWidth={1.7} />
-            {seeding ? "Cargando demo…" : "Cargar datos de demostración"}
+            {seeding ? tr("Cargando demo…") : tr("Cargar datos de demostración")}
           </Button>
         )
       }
@@ -115,6 +119,8 @@ export function ConversationList({
   /** 079 — Abrir un mensaje encontrado por el buscador. Sin él, no se busca en mensajes. */
   onOpenMessage?: (r: { conversationId: string; messageId: string }) => void;
 }) {
+  const { t: tr } = useI18n();
+
   const [query, setQuery] = useState("");
   // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
   // 077 — Y «Esperando»: los clientes que esperan a una persona.
@@ -248,9 +254,9 @@ export function ConversationList({
       : fijadosPrimero(filter === "unread" ? filtrado.filter((c) => c.unreadCount > 0) : filtrado);
   visibleRef.current = visible.map((c) => c.id);
   const pestanas: { id: typeof filter; label: string; count: number }[] = [
-    { id: "all", label: "Todas", count: filtrado.length },
-    { id: "unread", label: "No leídas", count: unreadCount },
-    { id: "esperando", label: "Esperando", count: esperando.length },
+    { id: "all", label: tr("Todas"), count: filtrado.length },
+    { id: "unread", label: tr("No leídas"), count: unreadCount },
+    { id: "esperando", label: tr("Esperando"), count: esperando.length },
   ];
   const nFiltros = (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
@@ -284,8 +290,8 @@ export function ConversationList({
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
             ref={inputRef}
-            placeholder={onOpenMessage ? "Buscar chats o mensajes…" : "Buscar por nombre o teléfono…"}
-            aria-label="Buscar conversación"
+            placeholder={tr(onOpenMessage ? "Buscar chats o mensajes…" : "Buscar por nombre o teléfono…")}
+            aria-label={tr("Buscar conversación")}
             defaultValue=""
             onChange={(e) => setQuery(e.target.value)}
             className="w-full bg-transparent text-[13px] outline-none placeholder:text-text-3"
@@ -293,7 +299,7 @@ export function ConversationList({
           {query && (
             <button
               onClick={clearQuery}
-              aria-label="Limpiar búsqueda"
+              aria-label={tr("Limpiar búsqueda")}
               className="shrink-0 rounded-full p-0.5 text-text-3 hover:bg-accent hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
@@ -304,7 +310,7 @@ export function ConversationList({
       <div className="flex min-h-0 flex-1 flex-col bg-background lg:tarjeta lg:overflow-hidden">
       <header className="border-b px-4 pb-3 pt-3.5">
         <div className="flex items-center gap-2">
-          <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
+          <h2 className="text-[17px] font-bold tracking-tight">{tr("Bandeja")}</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
           {multiChannel && (
             <div className="ml-auto flex items-center gap-1">
@@ -317,8 +323,8 @@ export function ConversationList({
                     aria-pressed={on}
                     title={
                       on
-                        ? "Ver todas las bandejas"
-                        : `Ver solo ${CHANNEL_LABEL[ch]}`
+                        ? tr("Ver todas las bandejas")
+                        : tr("Ver solo {v0}", {v0: CHANNEL_LABEL[ch]})
                     }
                     className={cn(
                       "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
@@ -346,10 +352,9 @@ export function ConversationList({
           etapa, «Por vencer» y «De anuncios» viven en su menú, y lo elegido
           se ve abajo como etiquetas que se quitan con ✕. */}
       <div className="border-b px-4">
-        {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
-            queda en su icono para que quepa en el celular. */}
+        {/* 077 — «Esperando» ocupa una tercera pestaña compacta en móvil. */}
         <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="Qué conversaciones ver" className="flex min-w-0 items-center gap-3">
+          <div role="tablist" aria-label={tr("Qué conversaciones ver")} className="flex min-w-0 items-center gap-3">
             {pestanas.map((f) => (
               <button
                 key={f.id}
@@ -384,8 +389,8 @@ export function ConversationList({
               onClick={() => setMenuFiltros((v) => !v)}
               aria-expanded={menuFiltros}
               aria-haspopup="dialog"
-              aria-label={nFiltros > 0 ? `Filtrar · ${nFiltros}` : "Filtrar"}
-              title="Filtrar"
+              aria-label={nFiltros > 0 ? tr("Filtrar · {v0}", {v0: nFiltros}) : tr("Filtrar")}
+              title={tr("Filtrar")}
               className={cn(
                 "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[12.5px] font-semibold transition-colors",
                 FOCO_SEPARADO,
@@ -393,27 +398,27 @@ export function ConversationList({
               )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.9} />
-              {nFiltros > 0 && `· ${nFiltros}`}
+              {nFiltros > 0 ? tr("Filtrar · {v0}", {v0: nFiltros}) : tr("Filtrar")}
             </button>
             {menuFiltros && (
               <div
                 role="dialog"
-                aria-label="Filtros de la bandeja"
+                aria-label={tr("Filtros de la bandeja")}
                 className="absolute right-0 top-full z-30 mt-1 w-[min(280px,calc(100vw-2rem))] space-y-3 rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
               >
                 {stages.length > 0 && (
                   <label className="block space-y-1">
-                    <span className="kicker text-text-3">Etapa</span>
+                    <span className="kicker text-text-3">{tr("Etapa")}</span>
                     <select
                       value={stage}
                       onChange={(e) => setStage(e.target.value)}
-                      aria-label="Filtrar por etapa del embudo"
+                      aria-label={tr("Filtrar por etapa del embudo")}
                       className={cn(
                         "w-full rounded-md border border-border-strong bg-background px-2 py-1.5 text-[13px]",
                         FOCO_SEPARADO
                       )}
                     >
-                      <option value="all">Toda etapa</option>
+                      <option value="all">{tr("Toda etapa")}</option>
                       {stages.map((s) => (
                         <option key={s} value={s}>
                           {s}
@@ -431,7 +436,7 @@ export function ConversationList({
                       onChange={(e) => setSoloPorVencer(e.target.checked)}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span className="flex-1">Por vencer</span>
+                    <span className="flex-1">{tr("Por vencer")}</span>
                     <span className="font-mono text-[11px] text-text-3">{venciendo.length}</span>
                   </label>
                 )}
@@ -443,12 +448,12 @@ export function ConversationList({
                       onChange={(e) => setSoloAnuncios(e.target.checked)}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span className="flex-1">De anuncios</span>
+                    <span className="flex-1">{tr("De anuncios")}</span>
                     <span className="font-mono text-[11px] text-text-3">{deAnuncios.length}</span>
                   </label>
                 )}
                 {stages.length === 0 && venciendo.length === 0 && deAnuncios.length === 0 && nFiltros === 0 && (
-                  <p className="text-[13px] text-text-3">Todavía no hay nada por qué filtrar.</p>
+                  <p className="text-[13px] text-text-3">{tr("Todavía no hay nada por qué filtrar.")}</p>
                 )}
                 {nFiltros > 0 && (
                   <button
@@ -456,8 +461,7 @@ export function ConversationList({
                     onClick={limpiarFiltros}
                     className="block w-full text-right text-[12.5px] font-semibold text-brand-ink hover:underline"
                   >
-                    Limpiar filtros
-                  </button>
+                    {tr("Limpiar filtros")} </button>
                 )}
               </div>
             )}
@@ -470,10 +474,10 @@ export function ConversationList({
               <FiltroPuesto texto={`Etapa: ${stage}`} onQuitar={() => setStage("all")} />
             )}
             {soloPorVencer && (
-              <FiltroPuesto texto="Por vencer" onQuitar={() => setSoloPorVencer(false)} />
+              <FiltroPuesto texto={tr("Por vencer")} onQuitar={() => setSoloPorVencer(false)} />
             )}
             {soloAnuncios && (
-              <FiltroPuesto texto="De anuncios" onQuitar={() => setSoloAnuncios(false)} />
+              <FiltroPuesto texto={tr("De anuncios")} onQuitar={() => setSoloAnuncios(false)} />
             )}
           </div>
         )}
@@ -484,7 +488,7 @@ export function ConversationList({
             nunca filtran la lista de chats. */}
         {enMensajes && <TituloSeccion>Chats</TituloSeccion>}
         {loading ? (
-          <p className="p-6 text-center text-xs text-text-3">Cargando…</p>
+          <p className="p-6 text-center text-xs text-text-3">{tr("Cargando…")}</p>
         ) : conversations.length === 0 ? (
           <InboxEmptyState onSeeded={onSeeded} channels={channels} />
         ) : visible.length === 0 ? (
@@ -495,10 +499,10 @@ export function ConversationList({
             filter === "all" &&
             nFiltros === 0 &&
             !conversations.some((c) => c.channel === inbox)
-              ? `Nadie ha escrito por ${CHANNEL_LABEL[inbox]} todavía.`
+              ? tr("Nadie ha escrito por {v0} todavía.", {v0: CHANNEL_LABEL[inbox]})
               : filter === "esperando"
-                ? "Nadie espera a una persona ahora mismo."
-                : "Sin resultados para este filtro."}
+                ? tr("Nadie espera a una persona ahora mismo.")
+                : tr("Sin resultados para este filtro.")}
           </p>
         ) : (
           <ul data-lista-chats>
@@ -544,7 +548,7 @@ export function ConversationList({
                           )}
                         >
                           <PinMark pinned={Boolean(c.pinnedAt)} />
-                          {formatTime(c.lastMessageAt)}
+                          {formatTime(c.lastMessageAt, tr.locale)}
                         </span>
                       </span>
                       <span className="mt-0.5 flex items-center justify-between gap-2">
@@ -559,11 +563,11 @@ export function ConversationList({
                             const borrador = leerBorrador("responder", c.id);
                             return borrador ? (
                               <>
-                                <span className="font-semibold text-brand-ink">Borrador:</span>{" "}
+                                <span className="font-semibold text-brand-ink">{tr("Borrador:")}</span>{" "}
                                 {borrador.replace(/\s+/g, " ")}
                               </>
                             ) : (
-                              previewText(c.preview)
+                              previewText(c.preview, tr.locale)
                             );
                           })()}
                         </span>
@@ -599,20 +603,20 @@ export function ConversationList({
                           // 077 — Espera a una persona: cuánto lleva, con color.
                           <span
                             data-espera={minutos}
-                            title="Espera a una persona desde su primer mensaje sin respuesta"
+                            title={tr("Espera a una persona desde su primer mensaje sin respuesta")}
                             className={cn(
                               "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
                               COLOR_NIVEL[nivelDeEspera(minutos)]
                             )}
                           >
                             <Hourglass className="h-3 w-3" strokeWidth={1.8} />
-                            Espera · {textoMinutos(minutos)}
+                            {tr("Espera · {v0}", {v0: textoMinutos(minutos)})}
                           </span>
                         ) : (
                           c.handoffAt && (
                             <span className="inline-flex items-center gap-1 rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
                               <UserRound className="h-3 w-3" strokeWidth={1.7} />
-                              Atención humana
+                              {tr("Atención humana")}
                             </span>
                           )
                         )}
@@ -650,13 +654,14 @@ export function ConversationList({
 
 /** 052 (enmienda) — Un filtro puesto desde «Filtrar», con su ✕ para quitarlo. */
 function FiltroPuesto({ texto, onQuitar }: { texto: string; onQuitar: () => void }) {
+  const { t: tr } = useI18n();
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-brand-soft bg-brand-tint py-0.5 pl-2.5 pr-1 text-[12px] font-semibold text-brand-text">
       {texto}
       <button
         type="button"
         onClick={onQuitar}
-        aria-label={`Quitar filtro ${texto}`}
+        aria-label={tr("Quitar {v0}", {v0: texto})}
         className="rounded-full p-0.5 hover:bg-brand-soft"
       >
         <X className="h-3 w-3" strokeWidth={2.2} />
