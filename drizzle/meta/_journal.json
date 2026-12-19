@@ -232,6 +232,20 @@
       "when": 1795545644836,
       "tag": "0032_la_ia_vuelve_sola",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796788203987,
+      "tag": "0033_meta_app_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796930843003,
+      "tag": "0034_whatsapp_coexistence",
+      "breakpoints": true
     }
   ]
 }

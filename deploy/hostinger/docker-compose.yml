@@ -1,0 +1,148 @@
+# ============================================================
+# Vocero CRM — Ruta C: un solo archivo, sin clonar el repo
+#
+# Pensado para el Docker Manager de Hostinger (y cualquier `docker compose`):
+# se pega tal cual o se pasa por su URL raw. La ÚNICA variable obligatoria es
+#
+#   DOMAIN=crm.tudominio.com     (un registro A que apunte a este servidor)
+#
+# Lo demás se arregla solo:
+#   - `secrets` genera en el primer arranque, en el volumen vocero_secrets,
+#     las llaves del CRM, la de Nea y la contraseña de Postgres. Si ya
+#     existen no las toca: nunca se regeneran (perder ENCRYPTION_KEY deja
+#     ilegibles las credenciales guardadas). No borres ese volumen.
+#   - Caddy saca el certificado HTTPS de DOMAIN.
+#   - El primer usuario que se registra en https://DOMAIN es el dueño; después
+#     el registro público se cierra.
+#
+# Local: DOMAIN=localhost docker compose up -d   →   https://localhost
+# Guía: INSTALL-IA.md, «Ruta C».
+# ============================================================
+services:
+  # Una sola vez: escribe los secretos si faltan y termina.
+  secrets:
+    image: alpine:3.20
+    restart: "no"
+    volumes:
+      - vocero_secrets:/secrets
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        umask 022
+        if [ -s /secrets/env ] && [ -s /secrets/postgres_password ]; then
+          echo "[secrets] ya existen; no se tocan"
+          exit 0
+        fi
+        hex() { head -c "$$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+        PG="$$(hex 24)"
+        {
+          echo "export BETTER_AUTH_SECRET=$$(hex 32)"
+          echo "export ENCRYPTION_KEY=$$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
+          echo "export META_WEBHOOK_VERIFY_TOKEN=$$(hex 24)"
+          echo "export BOT_API_KEY=$$(hex 32)"
+          echo "export POSTGRES_PASSWORD=$$PG"
+        } > /secrets/env.tmp
+        printf '%s' "$$PG" > /secrets/postgres_password.tmp
+        mv /secrets/postgres_password.tmp /secrets/postgres_password
+        mv /secrets/env.tmp /secrets/env
+        echo "[secrets] generados"
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+      POSTGRES_DB: vocero
+    volumes:
+      - vocero_pg:/var/lib/postgresql/data
+      - vocero_secrets:/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vocero"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+
+  app:
+    image: ghcr.io/kevinrivm/vocero-crm:2.14.1
+    restart: unless-stopped
+    # Carga los secretos y le pasa la posta al entrypoint original de la
+    # imagen (vocero-entrypoint.sh) con su CMD de siempre.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        . /secrets/env
+        export DATABASE_URL="postgresql://postgres:$$POSTGRES_PASSWORD@postgres:5432/vocero"
+        unset POSTGRES_PASSWORD
+        exec vocero-entrypoint.sh sh -c 'node migrate.mjs && node server.js'
+    environment:
+      DOMAIN: ${DOMAIN:?Falta DOMAIN (p. ej. crm.tudominio.com)}
+      APP_BASE_URL: https://${DOMAIN}
+      META_GRAPH_API_VERSION: v25.0
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      CHANNELS: ${CHANNELS:-}
+      AGENDA: ${AGENDA:-}
+      ATRIBUCION: ${ATRIBUCION:-}
+      # El cerebro: el servicio `nea` de abajo, por la red interna.
+      BRAIN_HEALTH_URL: http://nea:8000/health
+      BRAIN_DISPATCH_URL: http://nea:8000/vocero/dispatch
+    volumes:
+      - vocero_app_data:/data
+      - vocero_secrets:/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # el HEALTHCHECK vive en la imagen (/api/health)
+
+  # El agente. Misma base, esquema `nea`; piensa por el CRM con la llave de
+  # Ajustes → IA. Sin dominio público.
+  nea:
+    image: ghcr.io/kevinrivm/nea-agent:2.0.2
+    restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        . /secrets/env
+        export DATABASE_URL="postgresql://postgres:$$POSTGRES_PASSWORD@postgres:5432/vocero"
+        export CRM_BOT_API_KEY="$$BOT_API_KEY"
+        unset POSTGRES_PASSWORD BOT_API_KEY BETTER_AUTH_SECRET ENCRYPTION_KEY META_WEBHOOK_VERIFY_TOKEN
+        exec uvicorn app.main:app --host 0.0.0.0 --port "$${PORT:-8000}"
+    environment:
+      CRM_BASE_URL: http://app:3000
+      DATABASE_SCHEMA: nea
+      LLM_MODEL: z-ai/glm-5.3-flash
+      ALLOWED_WA_IDS: ${ALLOWED_WA_IDS:-}
+    volumes:
+      - vocero_secrets:/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # HTTPS automático para DOMAIN. Caddy entrega el SSE de la bandeja
+  # (text/event-stream) sin buffer, sin configuración extra.
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN}", "--to", "app:3000"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - vocero_caddy_data:/data
+      - vocero_caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  vocero_secrets:
+  vocero_pg:
+  vocero_app_data:
+  vocero_caddy_data:
+  vocero_caddy_config:

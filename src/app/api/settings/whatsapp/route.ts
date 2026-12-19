@@ -32,6 +32,8 @@ export const GET = withAuth(async (session) => {
       displayPhoneNumber: creds.displayPhoneNumber,
       verifiedName: creds.verifiedName,
       status: creds.status,
+      /** 082 — Convive con la app WhatsApp Business del teléfono. */
+      coexistencia: creds.coexistence,
       tokenLast4: tokenLast4(creds.token),
     },
   });

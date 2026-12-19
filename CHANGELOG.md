@@ -10,8 +10,8 @@ imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 ### Idiomas de interfaz (fork pt-BR)
 
 - Interfaz en español y portugués de Brasil, con idioma de la empresa y
-  preferencia del navegador. Se integran las funciones 061–066 de `main` 2.12.2,
-  incluyendo Apariencia, Cuenta de mensajes y conexión con Meta.
+  preferencia del navegador. Se integra `main` 2.14.1, incluida la conexión
+  con Meta para números nuevos y para la app WhatsApp Business.
 - Los booleanos de la ficha conservan su tipo al editar «Sim/Não». Las empresas
   nuevas reciben etapas en su idioma; las existentes conservan sus datos.
 - Traducciones de descripciones de canales y formato brasileño de teléfonos
@@ -21,6 +21,79 @@ Construir desde esta rama para incluir los idiomas. Al actualizar desde 2.1,
 las migraciones oficiales pendientes se aplican al arrancar el contenedor. En
 desarrollo, ejecutar `pnpm db:migrate`. Nea mantiene su versión propia 2.0.2.
 La versión publicada la determina el mantenedor. Véase [Idiomas](docs/idiomas.md).
+
+## 2.14.1 — 2026-12-10
+
+Corrección: un número que venía de otra instancia (por ejemplo, de Vocero
+Cloud) quedaba «conectado» sin recibir mensajes. Actualizar es redesplegar con
+la etiqueta `2.14.1`. Sin migración ni variables nuevas.
+
+### Corregido
+
+- **«Conectar con Meta» toma el webhook de la cuenta** (spec 083). Si la cuenta
+  de WhatsApp seguía enviando sus mensajes a otro sitio con la misma app de
+  Meta, el alta quita ese desvío y pone el de esta instancia, como «Recuperar
+  el webhook». La tarjeta avisa a dónde iban los mensajes (solo el dominio).
+  El guardado manual sigue respetando un desvío ajeno.
+- **El desvío de otra app de Meta ya no cuenta.** Ese desvío es por app: el que
+  deja otra app (la de Vocero Cloud, por ejemplo) no le quita nada a esta. Antes
+  «Registrar en Meta» lo veía como ajeno y quitaba el webhook propio del
+  número.
+
+## 2.14.0 — 2026-12-10
+
+«Conectar con Meta» ya acepta el número que vive en la app WhatsApp Business
+del teléfono (coexistencia): el número sigue funcionando en la app y el CRM
+trabaja sobre él. Actualizar es redesplegar con la etiqueta `2.14.0`: la
+migración `0034_whatsapp_coexistence` se aplica sola al arrancar. Sin variables
+nuevas. En la app de Meta, suscribe además los campos `smb_message_echoes` y
+`account_update` del webhook.
+
+### Nuevo
+
+- **Conectar el número de la app WhatsApp Business** (spec 082, puerto de la
+  218 de Vocero Cloud). Antes la ventana de Meta solo ofrecía números nuevos y
+  rechazaba los de la app con «este socio aún no puede conectar números de
+  dicha aplicación». Ahora la misma ventana ofrece conectar la app o escribir
+  un número nuevo. El número de la app nunca se registra por la Cloud API (lo
+  sacaría del teléfono) ni pide PIN; si Meta no dice la cuenta o el número, el
+  CRM los deduce de la autorización y, si no puede, no guarda nada. Lo que se
+  contesta desde el teléfono aparece en la bandeja. La tarjeta del número dice
+  que convive con la app y «Desconectar» recuerda desconectarlo también desde
+  el teléfono. El historial anterior no se importa.
+- **Aviso cuando el número se desconecta desde la app.** Si Meta avisa
+  `PARTNER_REMOVED` (o `ACCOUNT_OFFBOARDED` en coexistencia), la conexión pasa
+  a «hay que reconectar» y los envíos se pausan con ese aviso, en vez de
+  fallar uno por uno.
+
+## 2.13.0 — 2026-12-09
+
+«Conectar con Meta» ya aparece siempre en Ajustes → WhatsApp y la app de Meta
+se configura ahí, sin tocar variables. Además, una tercera ruta de instalación
+para quien usa el conector de Hostinger. Actualizar es redesplegar con la
+etiqueta `2.13.0`: la migración `0033_meta_app_settings` se aplica sola al
+arrancar. Sin variables nuevas. Las instancias que ya tienen `META_APP_ID`,
+`META_EMBEDDED_CONFIG_ID` y `META_APP_SECRET` siguen igual.
+
+### Nuevo
+
+- **La app de Meta se configura desde Ajustes** (spec 081). Antes, la tarjeta
+  «Conectar con Meta» (Embedded Signup) solo se dibujaba si el entorno traía
+  las tres variables de la app, y quien desplegaba no veía el botón ni sabía
+  por qué. Ahora quien configura (dueño o administrador) siempre ve la
+  tarjeta: sin app, un formulario pide el App ID, el Configuration ID y la
+  clave secreta, con los dominios y las URI que hay que pegar en el panel de
+  Meta. Al guardar, el CRM le pregunta a Meta si el App ID y la clave son de
+  la misma app: si Meta los rechaza no se guardan; si Meta no responde, se
+  guardan y se avisa «sin verificar». La clave se guarda cifrada y solo se
+  muestran sus últimos 4. Lo guardado en Ajustes manda; sin nada guardado,
+  las variables del entorno son el respaldo. La firma del webhook sigue
+  usando `META_APP_SECRET` del entorno: la clave de Ajustes solo sirve para
+  conectar números.
+- **Ruta C: instalar con el conector de Hostinger** (spec 080). Un compose
+  autocontenido en `deploy/hostinger/docker-compose.yml` para levantar Vocero
+  en un VPS de Hostinger desde su conector, sin terminal. Se suma a las rutas
+  A (Coolify) y B (docker compose + Caddy); no las reemplaza.
 
 ## 2.12.2 — 2026-12-02
 

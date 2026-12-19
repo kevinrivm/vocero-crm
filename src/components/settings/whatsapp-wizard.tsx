@@ -27,6 +27,8 @@ type Connection = {
   displayPhoneNumber: string | null;
   verifiedName: string | null;
   status: "connected" | "reconnect_required";
+  /** 082 — Convive con la app WhatsApp Business del teléfono. */
+  coexistencia?: boolean;
   tokenLast4: string;
 };
 
@@ -92,12 +94,28 @@ export function WhatsappWizard() {
         <div className="flex flex-wrap items-start gap-2 rounded-lg border border-danger-soft bg-danger-tint p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="min-w-[12rem] flex-1">
-            <p className="font-medium text-danger-text">
-              {tr("El token de WhatsApp expiró o fue revocado.")}</p>
-            <p className="text-danger-text opacity-80">
-              {tr("Los envíos están pausados. Pega un token nuevo abajo y prueba la conexión para reconectar.")}</p>
+            {connection.coexistencia ? (
+              <>
+                <p className="font-medium text-danger-text">
+                  {tr("Meta desconectó el número de la app WhatsApp Business.")}
+                </p>
+                <p className="text-danger-text opacity-80">
+                  {tr("Pasa si se desconecta desde el teléfono, si la app lleva más de dos semanas sin abrirse o si el número cambió de teléfono. Los envíos están pausados: vuelve a conectarlo con «Conectar con Meta».")}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-medium text-danger-text">
+                  {tr("El token de WhatsApp expiró o fue revocado.")}
+                </p>
+                <p className="text-danger-text opacity-80">
+                  {tr("Los envíos están pausados. Pega un token nuevo abajo y prueba la conexión para reconectar.")}
+                </p>
+              </>
+            )}
           </div>
           <Desconectar
+            coexistencia={connection.coexistencia}
             onHecho={() => {
               setRegistration(null);
               void refetch();
@@ -117,9 +135,15 @@ export function WhatsappWizard() {
               {connection.verifiedName ? `${connection.verifiedName} · ` : ""}
               {tr("token …")}{connection.tokenLast4}
             </p>
+            {connection.coexistencia && (
+              <p className="mt-1 text-success-text opacity-80">
+                {tr("Funciona junto con la app WhatsApp Business de tu teléfono: lo que contestes ahí aparece en la bandeja.")}
+              </p>
+            )}
           </div>
           <Badge variant="success">{tr("Conectado")}</Badge>
           <Desconectar
+            coexistencia={connection.coexistencia}
             onHecho={() => {
               setRegistration(null);
               void refetch();
@@ -128,8 +152,8 @@ export function WhatsappWizard() {
         </div>
       )}
 
-      {/* 066 — La conexión oficial con Meta. Sin la app configurada en la
-          instancia no se dibuja y queda solo el alta manual de abajo. */}
+      {/* 066 — La conexión oficial con Meta. 081: sin app de Meta, la
+          tarjeta pide sus datos; el alta manual de abajo sigue igual. */}
       <EmbeddedSignup
         onConnected={(r) => {
           setRegistration({ result: r.webhook as WebhookRegistration, from: "embedded" });
@@ -176,9 +200,14 @@ export function WhatsappWizard() {
  * instante — no es un ajuste, es apagar el canal. Lo que NO hace es borrar la
  * bandeja, y el aviso lo dice: sin eso, nadie se atreve a tocarlo.
  */
-function Desconectar({ onHecho }: { onHecho: () => void }) {
+function Desconectar({
+  onHecho,
+  coexistencia = false,
+}: {
+  onHecho: () => void;
+  coexistencia?: boolean;
+}) {
   const { t: tr } = useI18n();
-
   const [confirmando, setConfirmando] = useState(false);
   const [yendo, setYendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -213,7 +242,10 @@ function Desconectar({ onHecho }: { onHecho: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-muted-foreground">
-        {tr("Dejarás de recibir y enviar. Tus conversaciones se quedan.")}</span>
+        {tr("Dejarás de recibir y enviar. Tus conversaciones se quedan.")}
+        {coexistencia &&
+          " " + tr("Desconéctalo también en tu teléfono: WhatsApp Business → Ajustes → Cuenta → Plataforma para empresas.")}
+      </span>
       <Button
         variant="outline"
         size="sm"
