@@ -283,6 +283,14 @@ export function InboxClient({
         )
       );
     },
+    // #196 — Quien lo mandó lo borró en WhatsApp.
+    onMessageDeleted: ({ conversationId, messageId, deletedAt }) => {
+      void refetchJunta(); // la vista previa de la lista puede ser ese mensaje
+      if (selectedIdRef.current !== conversationId) return;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, deletedAt } : m))
+      );
+    },
     onMessageMedia: ({ conversationId, messageId, media }) => {
       if (selectedIdRef.current !== conversationId) return;
       setMessages((prev) =>
