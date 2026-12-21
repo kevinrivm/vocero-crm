@@ -5,6 +5,24 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## 2.14.1 — 2026-12-10
+
+Corrección: un número que venía de otra instancia (por ejemplo, de Vocero
+Cloud) quedaba «conectado» sin recibir mensajes. Actualizar es redesplegar con
+la etiqueta `2.14.1`. Sin migración ni variables nuevas.
+
+### Corregido
+
+- **«Conectar con Meta» toma el webhook de la cuenta** (spec 083). Si la cuenta
+  de WhatsApp seguía enviando sus mensajes a otro sitio con la misma app de
+  Meta, el alta quita ese desvío y pone el de esta instancia, como «Recuperar
+  el webhook». La tarjeta avisa a dónde iban los mensajes (solo el dominio).
+  El guardado manual sigue respetando un desvío ajeno.
+- **El desvío de otra app de Meta ya no cuenta.** Ese desvío es por app: el que
+  deja otra app (la de Vocero Cloud, por ejemplo) no le quita nada a esta. Antes
+  «Registrar en Meta» lo veía como ajeno y quitaba el webhook propio del
+  número.
+
 ## 2.14.0 — 2026-12-10
 
 «Conectar con Meta» ya acepta el número que vive en la app WhatsApp Business

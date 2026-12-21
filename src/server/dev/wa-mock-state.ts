@@ -60,6 +60,8 @@ export type CapiMockEvent = {
  */
 export type MockWabaSubscription = {
   overrideCallbackUri: string | null;
+  /** 083 — La app del token que suscribió (el override es por app). */
+  appId?: string;
 };
 
 /**
@@ -140,6 +142,8 @@ type WaMockState = {
    * `debug_token` devuelve en `granular_scopes` (whatsapp_business_management).
    */
   cuentasAutorizadas: string[];
+  /** 083 — De qué app es cada token que canjeó el mock (`client_id` del canje). */
+  tokenApps: Record<string, string>;
   counter: number;
 };
 
@@ -160,6 +164,7 @@ function freshState(): WaMockState {
     usedCodes: [],
     apps: {},
     cuentasAutorizadas: [],
+    tokenApps: {},
     // Arranca en la hora, no en 0: los ids del mock (`wamid.mock.N`) no
     // chocan con los de un arranque anterior sobre la misma base, que el CRM
     // descartaría como duplicados (idempotencia por wa_message_id).
@@ -181,6 +186,7 @@ export function getWaMockState(): WaMockState {
   globalForMock.__waMockState.usedCodes ??= [];
   globalForMock.__waMockState.apps ??= {};
   globalForMock.__waMockState.cuentasAutorizadas ??= [];
+  globalForMock.__waMockState.tokenApps ??= {};
   return globalForMock.__waMockState;
 }
 

@@ -48,7 +48,15 @@ export function aiMockModels(): { id: string; name: string }[] {
  * decide si atiende el mensaje que entró mientras pensaba.
  */
 type Peticion = { at: string; mensajes: InMessage[] };
-type EstadoIa = { demoraMs: number; peticiones: Peticion[] };
+type EstadoIa = {
+  demoraMs: number;
+  peticiones: Peticion[];
+  /**
+   * #193 — El juez contesta como Claude Haiku: un hallazgo amarillo con
+   * `"sugerencia": null` para `pregunton_precios`. Apagado por defecto.
+   */
+  juezSugerenciaNula?: boolean;
+};
 
 const globalForIa = globalThis as unknown as { __voceroAiMock?: EstadoIa };
 
@@ -57,7 +65,10 @@ function estadoIa(): EstadoIa {
   return globalForIa.__voceroAiMock;
 }
 
-/** Consulta o configura el mock: `?demoraMs=3000`, `?reset=1`. */
+/**
+ * Consulta o configura el mock: `?demoraMs=3000`, `?reset=1`,
+ * `?juezSugerenciaNula=1|0`.
+ */
 export function aiMockEstado(params: URLSearchParams): EstadoIa {
   const e = estadoIa();
   const demoraMs = params.get("demoraMs");
@@ -65,6 +76,8 @@ export function aiMockEstado(params: URLSearchParams): EstadoIa {
     e.demoraMs = Math.min(Math.max(Number(demoraMs) || 0, 0), 60_000);
   }
   if (params.get("reset") === "1") e.peticiones = [];
+  const nula = params.get("juezSugerenciaNula");
+  if (nula !== null) e.juezSugerenciaNula = nula === "1";
   return e;
 }
 
@@ -113,6 +126,18 @@ export function aiMockCompletion(messages: InMessage[]): string {
               respuesta:
                 "Aceptamos devoluciones dentro de los 30 días con ticket de compra; la garantía depende del fabricante.",
             },
+          },
+        ],
+      });
+    }
+    if (estadoIa().juezSugerenciaNula && lastUser.includes("pregunton_precios")) {
+      return JSON.stringify({
+        veredicto: "amarillo",
+        hallazgos: [
+          {
+            tipo: "tono",
+            evidencia: "Contestó los precios sin preguntar qué buscaba el cliente.",
+            sugerencia: null,
           },
         ],
       });

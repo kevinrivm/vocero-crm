@@ -68,7 +68,10 @@ El wa-mock siembra números con `is_on_biz_app`, las cuentas que «autorizó» l
 persona (`cuentasAutorizadas`, lo que devuelve `debug_token`) y responde
 `GET /{phone}?fields=is_on_biz_app` y `GET debug_token`.
 
-9. `POST` con `coexistence: true`, sin cuenta ni número y con un PIN.
+9. `POST` con `coexistence: true`, sin cuenta ni número y con un PIN; la
+   cuenta llega con el override de otra instancia (083).
+   ✅ El override ajeno de la cuenta se quita y la respuesta trae
+   `webhook.recuperadoDe` con solo el host; la tarjeta del navegador lo dice.
    ✅ 200: la cuenta sale de `debug_token`, el número es el único de la app.
    ✅ `registered:false`, sin `generatedPin` y sin ningún `/register`.
    ✅ La conexión guarda `coexistencia: true`; override en el número.

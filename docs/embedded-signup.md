@@ -137,6 +137,12 @@ desconecta desde la app, la conexión pasa a «hay que reconectar»).
    único que Meta reporta en la app (`is_on_biz_app`). Si no se puede decidir,
    no se guarda nada. La conexión queda marcada «en coexistencia»: la tarjeta
    lo dice y «Desconectar» recuerda desconectarlo también en el teléfono.
+6. **El webhook es de esta instancia** (spec 083): si la cuenta de WhatsApp
+   seguía enviando sus webhooks a otro sitio (otra instancia o Vocero Cloud
+   que la conectó antes, Nea 1.x, una agencia), el alta quita ese override y
+   pone el suyo, como «Recuperar el webhook»: quien completó la ventana de
+   Meta acaba de autorizar esta instancia. La tarjeta dice a qué host iban
+   los mensajes. El guardado manual sigue respetando un override ajeno.
 
 El **PIN generado** se muestra una sola vez: es la verificación en dos pasos
 del número. Guárdalo; Vocero no lo almacena.

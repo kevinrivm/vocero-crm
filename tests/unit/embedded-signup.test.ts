@@ -236,6 +236,8 @@ describe("el alta en el servidor", () => {
         token: "EAAG-del-cliente",
         messagingAccountId: "163890796811554",
         webhookUrl: "https://crm.ejemplo.test/api/webhooks/wa/verify-token-xyz",
+        // 083 — la ventana de Meta autorizó esta instancia: un override ajeno se quita.
+        forzar: true,
       })
     );
     expect(r).toMatchObject({

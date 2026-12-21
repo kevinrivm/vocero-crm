@@ -110,6 +110,11 @@ export type WebhookRegistration =
       appWithoutWebhook: boolean;
       /** 065 — Solo si la conexión tiene Cuenta de mensajes. */
       messagingAccount?: MessagingAccountRegistration;
+      /**
+       * 083 — Con `forzar`, el host del override ajeno que se quitó de la
+       * WABA: los mensajes que iban ahí ahora llegan aquí. Solo el host.
+       */
+      recuperadoDe?: string;
     }
   | {
       ok: true;
@@ -172,11 +177,16 @@ export async function registerWebhookForNumber(opts: {
   forzar?: boolean;
   /** 065 — La Cuenta de mensajes; sin ella, todo como antes del split. */
   messagingAccountId?: string | null;
+  /**
+   * 083 — La app de Meta del token, si ya se sabe (el alta embebida la
+   * tiene). Sin ella se pregunta a Meta solo cuando hay un override ajeno.
+   */
+  appId?: string;
 }): Promise<WebhookRegistration> {
   const { wabaId, phoneNumberId, token, webhookUrl, verifyToken } = opts;
   const ownPath = pathOf(webhookUrl);
 
-  const override = await wabaOverride(wabaId, token);
+  const override = await wabaOverride(wabaId, token, ownPath, opts.appId);
   if (override && !sameWebhookPath(override, ownPath) && !opts.forzar) {
     const host = hostOf(override);
     console.log(
@@ -186,6 +196,8 @@ export async function registerWebhookForNumber(opts: {
     return { ok: true, skipped: "waba_override", host };
   }
   let cuentaPartida = false;
+  const recuperadoDe =
+    override && opts.forzar && !sameWebhookPath(override, ownPath) ? hostOf(override) : undefined;
   if (!override || (opts.forzar && !sameWebhookPath(override, ownPath))) {
     if (override) {
       console.log(
@@ -216,6 +228,7 @@ export async function registerWebhookForNumber(opts: {
           webhookUrl,
           verifyToken,
           forzar: opts.forzar,
+          appId: opts.appId,
         })
       : undefined;
 
@@ -266,6 +279,7 @@ export async function registerWebhookForNumber(opts: {
       ok: true,
       appWithoutWebhook: !res.webhook_configuration.application,
       ...(messagingAccount ? { messagingAccount } : {}),
+      ...(recuperadoDe ? { recuperadoDe } : {}),
     };
   } catch (err) {
     return registrationError(err, "No se pudo confirmar el webhook en Meta");
@@ -324,11 +338,12 @@ async function registerWebhookForMessagingAccount(opts: {
   webhookUrl: string;
   verifyToken: string;
   forzar?: boolean;
+  appId?: string;
 }): Promise<MessagingAccountRegistration> {
   const { messagingAccountId, token, webhookUrl, verifyToken } = opts;
   const ownPath = pathOf(webhookUrl);
 
-  const actual = await wabaOverride(messagingAccountId, token);
+  const actual = await wabaOverride(messagingAccountId, token, ownPath, opts.appId);
   if (actual && sameWebhookPath(actual, ownPath)) return { ok: true };
   if (actual && !opts.forzar) {
     const host = hostOf(actual);
@@ -441,28 +456,61 @@ function hasOwnOverride(res: SubscribedApps | null, path: string): boolean {
  * `null` = ninguna app tiene override; `undefined` = no se pudo consultar (se
  * suscribe como siempre, best-effort).
  */
+/**
+ * El override de la WABA que desvía los mensajes de ESTA app.
+ *
+ * 083 — El override es por app: el que dejó OTRA app de Meta (otra instancia,
+ * Vocero Cloud con su propia app) solo desvía lo que recibe esa app, no lo
+ * nuestro. Contarlo como ajeno dejaba el número sin su webhook propio por un
+ * desvío que no nos afecta (caso real del 9518). Se filtra por la app del
+ * token; si no se puede saber cuál es, se cuenta cualquiera, como antes.
+ */
 async function wabaOverride(
   wabaId: string,
-  token: string
+  token: string,
+  ownPath: string,
+  appIdConocida?: string
 ): Promise<string | null | undefined> {
   try {
     const res = await graphRequest<SubscribedApps | null>(
       `${wabaId}/subscribed_apps`,
       { token }
     );
-    return (
-      (Array.isArray(res?.data) ? res.data : [])
-        .map((app) => app?.override_callback_uri)
-        .find(
-          (uri): uri is string => typeof uri === "string" && uri.trim() !== ""
-        ) ?? null
+    const conOverride = (Array.isArray(res?.data) ? res.data : []).filter(
+      (app) => typeof app?.override_callback_uri === "string" && app.override_callback_uri.trim() !== ""
     );
+    if (conOverride.length === 0) return null;
+    const nuestro = conOverride.find((app) => sameWebhookPath(app.override_callback_uri!, ownPath));
+    if (nuestro) return nuestro.override_callback_uri!;
+    const appId = appIdConocida ?? (await appDelToken(token));
+    const relevantes = appId
+      ? conOverride.filter((app) => app.whatsapp_business_api_data?.id === appId)
+      : conOverride;
+    if (appId && relevantes.length < conOverride.length) {
+      console.log(
+        `[connect] la WABA ${wabaId} tiene el override de otra app de Meta (${conOverride
+          .filter((app) => !relevantes.includes(app))
+          .map((app) => hostOf(app.override_callback_uri!))
+          .join(", ")}): no desvía lo de esta app, se ignora`
+      );
+    }
+    return relevantes[0]?.override_callback_uri ?? null;
   } catch (err) {
     console.warn(
       "[connect] no se pudo consultar subscribed_apps; se suscribe igual (best-effort):",
       err instanceof Error ? err.message : err
     );
     return undefined;
+  }
+}
+
+/** 083 — La app de Meta del token (`GET /app`); null si Meta no lo dice. */
+async function appDelToken(token: string): Promise<string | null> {
+  try {
+    const res = await graphRequest<{ id?: string } | null>("app", { token });
+    return typeof res?.id === "string" && res.id ? res.id : null;
+  } catch {
+    return null;
   }
 }
 
