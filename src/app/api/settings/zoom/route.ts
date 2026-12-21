@@ -8,6 +8,7 @@ import {
   saveZoomCredentials,
   secretLast4,
 } from "@/server/agenda/connectors/zoom-credentials";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ const credsSchema = z.object({
 });
 
 /** Guarda validando ANTES contra Zoom: unas credenciales que no sirven no llegan a la base. */
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withConfigAuth(async (session, req: Request) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   const body = await parseBody(req, credsSchema);
   if (!body.ok) return body.response;
@@ -61,7 +62,7 @@ export const PUT = withAuth(async (session, req: Request) => {
   });
 });
 
-export const DELETE = withAuth(async (session) => {
+export const DELETE = withConfigAuth(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   await deleteZoomCredentials(session.organizationId);
   return Response.json({ ok: true });
