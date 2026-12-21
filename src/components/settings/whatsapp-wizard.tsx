@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -74,9 +75,7 @@ export function WhatsappWizard() {
     setLoaded(true);
   }, []);
 
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
+  useCargar(refetch);
 
   if (!loaded) {
     return <p className="text-sm text-muted-foreground">Cargando…</p>;

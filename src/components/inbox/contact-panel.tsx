@@ -1,7 +1,8 @@
 "use client";
 
 import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import {
   Cable,
@@ -147,17 +148,18 @@ export function ContactPanel({
     }
   }, [contactId, loadBrain]);
 
-  useEffect(() => {
-    setNotesLoaded(false);
-    // Al cambiar de contacto no puede asomarse el anuncio del anterior.
-    setAnuncio(null);
-    void refetch();
-  }, [refetch]);
+  // El panel se monta con `key` por conversación: otro contacto es otro panel,
+  // así que ni las notas ni el anuncio del anterior pueden asomarse.
+  useCargar(refetch);
 
-  useEffect(() => {
+  const refrescar = useCallback(async () => {
     if (!notesLoaded) return; // la carga inicial ya trae el estado fresco
-    void refreshLive();
+    await refreshLive();
+    // refreshKey no se lee: es el disparador. Cada evento SSE que toca la etapa
+    // o el agente lo sube y eso pide un refresco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey, notesLoaded, refreshLive]);
+  useCargar(refrescar);
 
   async function moveToStage(stageId: string) {
     if (!leadId || stageId === currentStageId) return;

@@ -50,10 +50,12 @@ export function BookingDrawer({
   const [rescheduling, setRescheduling] = useState(false);
 
   // Otra cita, otro panel: ni el error ni el selector de horarios se heredan.
-  useEffect(() => {
+  const [citaVista, setCitaVista] = useState(b.id);
+  if (b.id !== citaVista) {
+    setCitaVista(b.id);
     setError(null);
     setRescheduling(false);
-  }, [b.id]);
+  }
 
   // Escape cierra: el mismo gesto que el cajón del Pipeline.
   useEffect(() => {

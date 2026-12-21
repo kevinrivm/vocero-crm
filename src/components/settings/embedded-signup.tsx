@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Script from "next/script";
 import { CheckCircle2, Info, KeyRound, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -109,13 +110,13 @@ export function EmbeddedSignup({
     if (res.ok) setConfig((await res.json()) as Config);
   }, []);
 
+  useCargar(cargar);
   useEffect(() => {
-    void cargar();
     return () => {
       activo.current = null;
       if (reloj.current) clearTimeout(reloj.current);
     };
-  }, [cargar]);
+  }, []);
 
   // 081 — Si la app cambia con el SDK ya cargado, se vuelve a iniciar con el
   // App ID nuevo (el `onReady` del script solo corre la primera vez).

@@ -461,9 +461,11 @@ export function MessageThread({
     resaltadoTimer.current = setTimeout(() => setResaltado(null), 1600);
   }, []);
 
+  const saltoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       if (resaltadoTimer.current) clearTimeout(resaltadoTimer.current);
+      if (saltoTimer.current) clearTimeout(saltoTimer.current);
     },
     []
   );
@@ -473,14 +475,23 @@ export function MessageThread({
   // mensaje nuevo, sí.
   const anclaRef = useRef<{ messageId: string; largo: number } | null>(null);
   const saltoHecho = useRef<number | null>(null);
+  // El resaltado del salto se deriva en el render (084): está mientras el
+  // mensaje ya llegó y no han pasado 2.5 s. El efecto solo deja el ancla y
+  // pone el reloj.
+  const [saltoVencido, setSaltoVencido] = useState<number | null>(null);
+  const resaltadoSalto =
+    irA && irA.nonce !== saltoVencido && messages.some((m) => m.id === irA.messageId)
+      ? irA.messageId
+      : null;
+  const resaltadoVisible = resaltado ?? resaltadoSalto;
   useEffect(() => {
     if (!irA || saltoHecho.current === irA.nonce) return;
     if (!messages.some((m) => m.id === irA.messageId)) return;
     saltoHecho.current = irA.nonce;
     anclaRef.current = { messageId: irA.messageId, largo: messages.length };
-    setResaltado(irA.messageId);
-    if (resaltadoTimer.current) clearTimeout(resaltadoTimer.current);
-    resaltadoTimer.current = setTimeout(() => setResaltado(null), 2500);
+    const nonce = irA.nonce;
+    if (saltoTimer.current) clearTimeout(saltoTimer.current);
+    saltoTimer.current = setTimeout(() => setSaltoVencido(nonce), 2500);
   }, [irA, messages]);
 
   useEffect(() => {
@@ -628,7 +639,7 @@ export function MessageThread({
                     ? "burbuja-out border-bubble-out-border bg-bubble-out"
                     : "burbuja-in border-bubble-in-border bg-bubble-in",
                   !grouped && (out ? "rounded-tr-[5px]" : "rounded-tl-[5px]"),
-                  resaltado === m.id && "ring-2 ring-brand"
+                  resaltadoVisible === m.id && "ring-2 ring-brand"
                 )}
               >
                 {m.replyTo && !borrado && (

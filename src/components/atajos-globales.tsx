@@ -27,6 +27,7 @@ type Resultado =
   | { clase: "conversacion"; conv: Conversacion };
 
 const MAX_CONVERSACIONES = 8;
+const SIN_CONVERSACIONES: Conversacion[] = [];
 
 export function AtajosGlobales({ agenda, role }: { agenda: boolean; role: string }) {
   const [abierto, setAbierto] = useState<"barra" | "ayuda" | null>(null);
@@ -79,27 +80,26 @@ function BarraDeComandos({
   const router = useRouter();
   const [q, setQ] = useState("");
   const [activo, setActivo] = useState(0);
-  const [conversaciones, setConversaciones] = useState<Conversacion[]>([]);
+  // 064 — Con la Bandeja abierta, su lista ya está al día: no se pide otra. La
+  // barra solo existe tras una tecla (nunca en el servidor), así que se lee al crearla.
+  const [vigenteAlAbrir] = useState<Conversacion[] | null>(listaVigente);
+  const [pedidas, setPedidas] = useState<Conversacion[] | null>(null);
+  const conversaciones = vigenteAlAbrir ?? pedidas ?? SIN_CONVERSACIONES;
   const listaRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
-    // 064 — Con la Bandeja abierta, su lista ya está al día: no se pide otra.
-    const vigente = listaVigente();
-    if (vigente) {
-      setConversaciones(vigente);
-      return;
-    }
+    if (vigenteAlAbrir) return;
     let vivo = true;
     void fetch("/api/conversations")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { conversations?: Conversacion[] } | null) => {
-        if (vivo && d?.conversations) setConversaciones(d.conversations);
+        if (vivo && d?.conversations) setPedidas(d.conversations);
       })
       .catch(() => {});
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [vigenteAlAbrir]);
 
   const resultados = useMemo<Resultado[]>(() => {
     const pantallas = [...appNavGroups({ agenda, role }).flatMap((g) => g.items), SETTINGS_ITEM]
@@ -112,7 +112,6 @@ function BarraDeComandos({
     return [...pantallas, ...convs];
   }, [q, conversaciones, agenda, role]);
 
-  useEffect(() => setActivo(0), [q]);
   useEffect(() => {
     listaRef.current
       ?.querySelector<HTMLElement>(`[data-indice="${activo}"]`)
@@ -141,7 +140,10 @@ function BarraDeComandos({
           <input
             autoFocus
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setActivo(0);
+            }}
             role="combobox"
             aria-expanded="true"
             aria-controls="barra-resultados"

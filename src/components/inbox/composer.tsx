@@ -147,12 +147,18 @@ export function Composer({
     if (replyTo) taRef.current?.focus();
   }, [replyTo]);
 
-  // 074: la sugerencia se escribe en la caja de responder; no sale sola.
-  useEffect(() => {
-    if (!draft) return;
+  // 074: la sugerencia se escribe en la caja de responder; no sale sola. El
+  // estado se ajusta en el render cuando llega una nueva (`nonce`); el foco,
+  // que es del DOM, en el efecto.
+  const [sugerenciaVista, setSugerenciaVista] = useState<number | null>(null);
+  if (draft && draft.nonce !== sugerenciaVista) {
+    setSugerenciaVista(draft.nonce);
     setModo("responder");
     setText(draft.text);
     setError(null);
+  }
+  useEffect(() => {
+    if (!draft) return;
     requestAnimationFrame(() => {
       const el = taRef.current;
       if (!el) return;

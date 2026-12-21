@@ -31,7 +31,7 @@ type Resultado = {
 type Estado =
   | { fase: "cargando" }
   | { fase: "listo"; q: string; resultados: Resultado[] }
-  | { fase: "error" };
+  | { fase: "error"; q: string };
 
 const DEBOUNCE_MS = 300;
 
@@ -51,11 +51,13 @@ export function ResultadosMensajes({
   onOpen: (r: { conversationId: string; messageId: string }) => void;
 }) {
   const q = query.trim();
-  const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
+  // La respuesta guarda su búsqueda: si no es la de ahora, se está buscando
+  // (se deriva en el render en vez de ponerlo en el efecto: 084).
+  const [respuesta, setRespuesta] = useState<Exclude<Estado, { fase: "cargando" }> | null>(null);
+  const estado: Estado = respuesta?.q === q ? respuesta : { fase: "cargando" };
 
   useEffect(() => {
     if (q.length < BUSQUEDA_MIN_CARACTERES) return;
-    setEstado({ fase: "cargando" });
     // Una respuesta vieja nunca pisa a la nueva: se aborta al teclear.
     const control = new AbortController();
     const timer = setTimeout(() => {
@@ -64,10 +66,10 @@ export function ResultadosMensajes({
         .then(async (res) => {
           if (!res.ok) throw new Error(String(res.status));
           const data = (await res.json()) as { resultados: Resultado[] };
-          setEstado({ fase: "listo", q, resultados: data.resultados });
+          setRespuesta({ fase: "listo", q, resultados: data.resultados });
         })
         .catch(() => {
-          if (!control.signal.aborted) setEstado({ fase: "error" });
+          if (!control.signal.aborted) setRespuesta({ fase: "error", q });
         });
     }, DEBOUNCE_MS);
     return () => {

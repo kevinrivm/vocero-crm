@@ -70,9 +70,11 @@ export function AppShell({
 
   // Navegar = cerrar el cajón. Sin esto, tocar "Pipeline" deja el velo encima
   // de la pantalla recién cargada.
-  useEffect(() => {
+  const [rutaVista, setRutaVista] = useState(pathname);
+  if (pathname !== rutaVista) {
+    setRutaVista(pathname);
     setNavOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!navOpen) return;

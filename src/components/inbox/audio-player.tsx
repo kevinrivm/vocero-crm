@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEnCliente } from "@/components/use-navegador";
 import { Loader2, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -125,9 +126,11 @@ export function AudioPlayer({ src, className }: { src: string; className?: strin
   const [actual, setActual] = useState(0);
   const [reproduciendo, setReproduciendo] = useState(false);
   const [tocado, setTocado] = useState(false);
-  const [velocidad, setVelocidad] = useState<Velocidad>(1);
+  const enCliente = useEnCliente();
+  const velocidadAlMontar = useMemo(() => (enCliente ? velocidadGuardada() : 1), [enCliente]);
+  const [velocidadElegida, setVelocidad] = useState<Velocidad | null>(null);
+  const velocidad = velocidadElegida ?? velocidadAlMontar;
 
-  useEffect(() => setVelocidad(velocidadGuardada()), []);
 
   /** Descarga, analiza y deja listo el `<audio>`. Una sola vez. */
   const cargar = useCallback((): Promise<HTMLAudioElement | null> => {

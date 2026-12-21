@@ -104,9 +104,7 @@ export function AvisoEsperando({
 
   // Si ya nadie de los del aviso espera (alguien contestó), se va solo.
   const vigentes = aviso && esperas ? aviso.filter((p) => esperas.some((e) => e.id === p.id)) : null;
-  useEffect(() => {
-    if (aviso && vigentes && vigentes.length === 0) setAviso(null);
-  }, [aviso, vigentes]);
+  if (aviso && vigentes && vigentes.length === 0) setAviso(null);
 
   const sonido = ajuste.sonido;
   const botonSonido = (

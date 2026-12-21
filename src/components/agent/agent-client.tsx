@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { BrainStatusCard } from "@/components/agent/brain-status-card";
@@ -81,9 +82,7 @@ export function AgentClient() {
     if (size) setKbSize(size);
   }, [loadBrain]);
 
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
+  useCargar(refetch);
 
   useEffect(() => {
     const id = setInterval(() => void loadBrain(), 30_000);
@@ -299,8 +298,13 @@ function ProfileSection({
   profile: Profile;
   onSave: (patch: Partial<Profile>) => Promise<boolean>;
 }) {
+  // El perfil guardado manda: si cambia, el formulario lo sigue (en el render).
   const [form, setForm] = useState(profile);
-  useEffect(() => setForm(profile), [profile]);
+  const [perfilVisto, setPerfilVisto] = useState(profile);
+  if (profile !== perfilVisto) {
+    setPerfilVisto(profile);
+    setForm(profile);
+  }
 
   return (
     <Card>
