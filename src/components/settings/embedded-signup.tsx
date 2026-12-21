@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { CheckCircle2, Info, KeyRound, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -98,7 +98,9 @@ export function EmbeddedSignup({
   const activo = useRef<Pendiente | null>(null);
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hecho = useRef(onConnected);
-  hecho.current = onConnected;
+  useLayoutEffect(() => {
+    hecho.current = onConnected;
+  }, [onConnected]);
 
   const cargar = useCallback(async () => {
     const res = await fetch(API, { cache: "no-store" }).catch(() => null);

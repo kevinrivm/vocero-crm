@@ -1,6 +1,7 @@
 # 084 — Reglas de React Hooks v7 (React Compiler) en verde
 
-**Status**: Plan. PR A en curso (rama `refactor/084-hooks-refs-purity`); PR B y
+**Status**: Fase 1 (PR A, rama `refactor/084-hooks-refs-purity`) hecha:
+`refs`, `purity` e `immutability` de vuelta en `error` sin hallazgos. Fase 2 y
 el piloto del compilador, pendientes. Sin migración.
 
 ## Problema
@@ -66,6 +67,29 @@ temporal: este spec es cómo se cierra.
 | `src/components/bookings/bookings-client.tsx:425` | `nowMs={now ?? Date.now()}` en el cajón | `now ?? 0`: el efecto de montaje pone `now` antes de que el cajón importe |
 | `src/components/agent/brain-status-card.tsx:39` | `now = Date.now()` por defecto | `agent-client` guarda la hora al recibir el estado y la pasa; `now` pasa a obligatorio |
 | `src/components/inbox/audio-player.tsx:223` | `sonando = audio`: variable de módulo escrita desde el componente | se encapsula en funciones del módulo (`tomarTurno`) para que el componente no la reasigne |
+
+### Lo que salió distinto del plan
+
+- `inbox-client.tsx:130`: `lastFetchRef` se escribía y nadie la leía. Se borró.
+- `bookings-client.tsx:173`: el `coalesce` del SSE se armaba en un `useMemo`
+  con una función que usa una ref. Ahora se arma en un efecto y se guarda en
+  una ref; los handlers del SSE la llaman.
+- `audio-player.tsx`: también `audio.playbackRate = velocidad` pasó a
+  `tomarTurno`, porque el elemento sale de un `useCallback` y el linter lo
+  trata como inmutable.
+
+### Verificación
+
+Gate verde (typecheck, lint con 0 errores, build, 1761 unitarias). Arneses,
+cada uno con BD y servidor limpios, iguales que en la rama de Next 16:
+`e2e-selftest` 280/280, `e2e-atajos` 25/25, `e2e-avisos-y-conexion` 24/24,
+`e2e-notas-de-voz` 41/41, `e2e-esperando` 43/43 (con `API_V1=on`),
+`e2e-embedded-signup` 88/88, `e2e-calendario` 54/54.
+
+`e2e-atajos` falla a veces en «la búsqueda deja las tres», también en la rama
+de Next 16, y por eso no lo causa esta fase: si la búsqueda de mensajes
+contesta dentro de los 400 ms que espera el guion, su sección «Mensajes
+encontrados» suma tres renglones más a `ul > li button`.
 
 Hecho cuando: las tres reglas en `error` sin hallazgos, gate verde
 (`pnpm typecheck && pnpm lint && pnpm build && pnpm test`) y el arnés

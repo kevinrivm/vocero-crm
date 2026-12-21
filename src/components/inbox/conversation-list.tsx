@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
@@ -162,31 +162,6 @@ export function ConversationList({
     window.addEventListener(EVENTO_VER_ESPERANDO, verEsperando);
     return () => window.removeEventListener(EVENTO_VER_ESPERANDO, verEsperando);
   }, [vista]);
-  // 055 · D3 — Alt+J / Alt+K recorren la lista en el orden que se ve (con los
-  // filtros puestos) y «/» lleva al buscador. Se lee lo visible por ref: el
-  // oyente se pone una vez.
-  const visibleRef = useRef<string[]>([]);
-  const selectedRef = useRef(selectedId);
-  selectedRef.current = selectedId;
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const atajo = atajoBandeja(e);
-      if (atajo !== "siguiente" && atajo !== "anterior" && atajo !== "buscar") return;
-      if (!sirveEscribiendo(atajo) && esCampoDeTexto(e.target)) return;
-      if (hayDialogoAbierto()) return;
-      e.preventDefault();
-      if (atajo === "buscar") {
-        inputRef.current?.focus();
-        return;
-      }
-      const id = vecina(visibleRef.current, selectedRef.current, atajo === "siguiente" ? 1 : -1);
-      if (id) onSelectRef.current(id);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
   // 051 — La lista se repinta cuando un borrador aparece, cambia o se va.
   const [, setBorradores] = useState(0);
   useEffect(() => {
@@ -246,7 +221,28 @@ export function ConversationList({
     filter === "esperando"
       ? esperando
       : fijadosPrimero(filter === "unread" ? filtrado.filter((c) => c.unreadCount > 0) : filtrado);
-  visibleRef.current = visible.map((c) => c.id);
+  // 055 · D3 — Alt+J / Alt+K recorren la lista en el orden que se ve (con los
+  // filtros puestos) y «/» lleva al buscador. El oyente se pone una vez y cada
+  // tecla lee la lista, la selección y el callback del último render.
+  const alAtajo = useEffectEvent((e: KeyboardEvent) => {
+    const atajo = atajoBandeja(e);
+    if (atajo !== "siguiente" && atajo !== "anterior" && atajo !== "buscar") return;
+    if (!sirveEscribiendo(atajo) && esCampoDeTexto(e.target)) return;
+    if (hayDialogoAbierto()) return;
+    e.preventDefault();
+    if (atajo === "buscar") {
+      inputRef.current?.focus();
+      return;
+    }
+    const ids = visible.map((c) => c.id);
+    const id = vecina(ids, selectedId, atajo === "siguiente" ? 1 : -1);
+    if (id) onSelect(id);
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => alAtajo(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const pestanas: { id: typeof filter; label: string; count: number }[] = [
     { id: "all", label: "Todas", count: filtrado.length },
     { id: "unread", label: "No leídas", count: unreadCount },

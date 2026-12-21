@@ -25,6 +25,16 @@ type Analisis = { barras: number[]; duracion: number | null };
 const analizados = new Map<string, Analisis>();
 /** Solo suena un audio a la vez, como en WhatsApp. */
 let sonando: HTMLAudioElement | null = null;
+// El componente no toca `sonando` ni el elemento: pasa por aquí
+// (react-hooks/immutability).
+function tomarTurno(audio: HTMLAudioElement, velocidad: number): void {
+  if (sonando && sonando !== audio) sonando.pause();
+  sonando = audio;
+  audio.playbackRate = velocidad;
+}
+function soltarTurno(audio: HTMLAudioElement): void {
+  if (sonando === audio) sonando = null;
+}
 
 function velocidadGuardada(): Velocidad {
   try {
@@ -191,7 +201,7 @@ export function AudioPlayer({ src, className }: { src: string; className?: strin
       const audio = audioRef.current;
       if (audio) {
         audio.pause();
-        if (sonando === audio) sonando = null;
+        soltarTurno(audio);
       }
       if (urlLocal.current) URL.revokeObjectURL(urlLocal.current);
     },
@@ -218,9 +228,7 @@ export function AudioPlayer({ src, className }: { src: string; className?: strin
       audio.pause();
       return;
     }
-    if (sonando && sonando !== audio) sonando.pause();
-    sonando = audio;
-    audio.playbackRate = velocidad;
+    tomarTurno(audio, velocidad);
     setTocado(true);
     try {
       await audio.play();
