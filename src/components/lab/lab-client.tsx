@@ -388,7 +388,7 @@ function Report({
             {cases.some((c) => c.status === "agent_failed") && (
               <p className="mt-3 text-xs text-warning-text">
                 {cases.filter((c) => c.status === "agent_failed").length} caso(s) sin
-                respuesta del agente; excluidos del score.
+                respuesta del agente; cuentan como cero en el score.
               </p>
             )}
           </CardContent>

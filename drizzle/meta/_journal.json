@@ -250,8 +250,15 @@
     {
       "idx": 35,
       "version": "7",
-      "when": 1797014073267,
-      "tag": "0035_invitation_created_at",
+      "when": 1796932938752,
+      "tag": "0035_los_mensajes_borrados",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797829966330,
+      "tag": "0036_invitation_created_at",
       "breakpoints": true
     }
   ]

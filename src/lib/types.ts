@@ -112,6 +112,8 @@ export type MessageDto = {
   editedAt?: string | null;
   /** 074 — Lo que decía antes de la primera edición. */
   originalText?: string | null;
+  /** #196 — Hora en que quien lo mandó lo borró en WhatsApp, o null. */
+  deletedAt?: string | null;
   createdAt: string;
 };
 

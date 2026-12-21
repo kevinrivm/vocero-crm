@@ -1,5 +1,5 @@
 {
-  "id": "208bf83f-de46-4b4c-8b59-eadbf4a622f8",
+  "id": "830797ff-6e00-4f88-ba2b-ad7380e6bf12",
   "prevId": "42c221ae-8a94-43cf-a8a3-ca534e01fdcb",
   "version": "7",
   "dialect": "postgresql",
@@ -2920,13 +2920,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {},
@@ -3814,6 +3807,12 @@
         "original_text": {
           "name": "original_text",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         },
