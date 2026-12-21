@@ -132,6 +132,11 @@ export type WebhookMessage = {
    * siempre (`text.body`, o el pie de un adjunto).
    */
   edit?: { original_message_id?: string; message?: Partial<WebhookMessage> };
+  /**
+   * #196: borrado (`type: "revoke"`, solo coexistencia). `original_message_id`
+   * es el `wamid` que quien lo mandó borró.
+   */
+  revoke?: { original_message_id?: string };
 };
 
 export type WebhookStatus = {
