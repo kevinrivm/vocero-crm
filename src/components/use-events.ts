@@ -28,6 +28,12 @@ export type EventHandlers = {
     editedAt: string;
     originalText: string | null;
   }) => void;
+  /** #196 — Quien lo mandó borró un mensaje en WhatsApp. */
+  onMessageDeleted?: (data: {
+    conversationId: string;
+    messageId: string;
+    deletedAt: string;
+  }) => void;
   onConversationUpdated?: (data: { conversation: unknown }) => void;
   /** 026 */
   onConversationDeleted?: (data: {
@@ -101,6 +107,7 @@ export function useEvents(handlers: EventHandlers): void {
       );
       listen(es, "message.media", (d) => actuales().onMessageMedia?.(d as never));
       listen(es, "message.updated", (d) => actuales().onMessageUpdated?.(d as never));
+      listen(es, "message.deleted", (d) => actuales().onMessageDeleted?.(d as never));
       listen(es, "note.new", (d) => actuales().onNoteNew?.(d as never));
       listen(es, "note.deleted", (d) => actuales().onNoteDeleted?.(d as never));
       listen(es, "reaction.updated", (d) =>
