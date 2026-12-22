@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
  *   - el alta en el servidor: canje del `code` (por `node:http` contra un
  *     servidor local, como el wa-mock), número de la WABA, registro con PIN,
  *     credenciales y webhook; nada se guarda si algo falla antes;
- *   - la ruta: 404 sin configuración, rol, origen.
+ *   - la ruta: sin app, `ready:false` y POST 404 (081); rol, origen.
  */
 
 const env = vi.hoisted(() => ({
@@ -34,17 +34,20 @@ vi.mock("@/lib/auth/session", async (original) => ({
   requireSession: mocks.session,
 }));
 vi.mock("@/server/whatsapp/credentials", () => ({ saveCredentials: mocks.save }));
+// 081 — Sin fila de `meta_app_settings`: la app sale del entorno.
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  getDb: () => ({
+    select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
+  }),
+}));
 vi.mock("@/server/whatsapp/connect", () => ({
   registerWebhookForNumber: mocks.webhook,
   descubrirCuentaDeMensajes: mocks.descubrir,
 }));
 
-import {
-  completarAltaEmbebida,
-  EmbeddedSignupError,
-  embeddedConfig,
-  generarPin,
-} from "@/server/whatsapp/embedded";
+import { completarAltaEmbebida, EmbeddedSignupError, generarPin } from "@/server/whatsapp/embedded";
+import { appDelEntorno, type AppEmbebida } from "@/server/whatsapp/meta-app";
 import { leerEventoDeAlta, opcionesDeInit, opcionesDeLogin } from "@/lib/meta/signup-event";
 import { GET, POST } from "@/app/api/settings/whatsapp/embedded/route";
 import { resetRateLimit } from "@/lib/rate-limit";
@@ -128,8 +131,19 @@ describe("el evento de sesión de Meta", () => {
   it("cancelación, error y coexistencia se distinguen", () => {
     expect(leerEventoDeAlta(FB, ev("CANCEL", { current_step: "PHONE_NUMBER_SETUP" }))).toEqual({ kind: "cancel" });
     expect(leerEventoDeAlta(FB, ev("ERROR", { error_message: "falló" }))).toEqual({ kind: "error", message: "falló" });
+    // 082 — la coexistencia trae lo que Meta mande; lo que falte va en null.
     expect(leerEventoDeAlta(FB, ev("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", { waba_id: "1" }))).toEqual({
       kind: "coexistence",
+      wabaId: "1",
+      phoneNumberId: null,
+    });
+    expect(
+      leerEventoDeAlta(FB, ev("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", { waba_id: "1", phone_number_id: "2" }))
+    ).toEqual({ kind: "coexistence", wabaId: "1", phoneNumberId: "2" });
+    expect(leerEventoDeAlta(FB, ev("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", {}))).toEqual({
+      kind: "coexistence",
+      wabaId: null,
+      phoneNumberId: null,
     });
   });
 
@@ -141,12 +155,17 @@ describe("el evento de sesión de Meta", () => {
     expect(leerEventoDeAlta(FB, ev("FINISH", {}))).toBeNull();
   });
 
-  it("FB.login pide el code con config_id y extras v4; FB.init apaga FedCM", () => {
+  it("FB.login pide el code con config_id y extras v4 en la variante de coexistencia (082); FB.init apaga FedCM", () => {
     expect(opcionesDeLogin("998877")).toEqual({
       config_id: "998877",
       response_type: "code",
       override_default_response_type: true,
-      extras: { setup: {}, sessionInfoVersion: "3", version: "v4" },
+      extras: {
+        setup: {},
+        featureType: "whatsapp_business_app_onboarding",
+        sessionInfoVersion: "3",
+        version: "v4",
+      },
     });
     expect(opcionesDeInit("1715957376325225", "v25.0")).toMatchObject({
       appId: "1715957376325225",
@@ -157,16 +176,16 @@ describe("el evento de sesión de Meta", () => {
 });
 
 describe("configuración de la instancia (CA-1)", () => {
-  it("lista solo con App ID, Config ID numéricos y el secreto", () => {
-    expect(embeddedConfig().ready).toBe(true);
+  it("el respaldo del entorno solo con App ID, Config ID numéricos y el secreto", () => {
+    expect(appDelEntorno()).not.toBeNull();
     env.META_EMBEDDED_CONFIG_ID = undefined;
-    expect(embeddedConfig().ready).toBe(false);
+    expect(appDelEntorno()).toBeNull();
     env.META_EMBEDDED_CONFIG_ID = "998877";
     env.META_APP_SECRET = undefined;
-    expect(embeddedConfig().ready).toBe(false);
+    expect(appDelEntorno()).toBeNull();
     env.META_APP_SECRET = "s";
     env.META_APP_ID = "abc";
-    expect(embeddedConfig().ready).toBe(false);
+    expect(appDelEntorno()).toBeNull();
   });
 
   it("el PIN generado son seis dígitos", () => {
@@ -175,7 +194,14 @@ describe("configuración de la instancia (CA-1)", () => {
 });
 
 describe("el alta en el servidor", () => {
-  const input = { organizationId: "org_1", code: "code-bueno", wabaId: "160228957180064", phoneNumberId: "555", pin: null };
+  const app: AppEmbebida = {
+    source: "env",
+    appId: "1715957376325225",
+    configId: "998877",
+    secret: "secreto-de-la-app",
+    graphVersion: "v25.0",
+  };
+  const input = { organizationId: "org_1", app, code: "code-bueno", wabaId: "160228957180064", phoneNumberId: "555", pin: null };
 
   it("canjea, verifica el número, lo registra con un PIN generado, guarda y registra el webhook", async () => {
     respond({ data: [numero("444"), numero("555")] }); // phone_numbers
@@ -201,6 +227,7 @@ describe("el alta en el servidor", () => {
       token: "EAAG-del-cliente",
       displayPhoneNumber: "+51 999 888 777",
       verifiedName: "AvisaPe",
+      coexistence: false,
     });
     expect(mocks.webhook).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -209,9 +236,16 @@ describe("el alta en el servidor", () => {
         token: "EAAG-del-cliente",
         messagingAccountId: "163890796811554",
         webhookUrl: "https://crm.ejemplo.test/api/webhooks/wa/verify-token-xyz",
+        // 083 — la ventana de Meta autorizó esta instancia: un override ajeno se quita.
+        forzar: true,
       })
     );
-    expect(r).toMatchObject({ registered: true, displayPhoneNumber: "+51 999 888 777", webhook: WEBHOOK_OK });
+    expect(r).toMatchObject({
+      registered: true,
+      coexistence: false,
+      displayPhoneNumber: "+51 999 888 777",
+      webhook: WEBHOOK_OK,
+    });
     expect(JSON.stringify(r)).not.toContain("EAAG-del-cliente");
   });
 
@@ -270,6 +304,106 @@ describe("el alta en el servidor", () => {
   });
 });
 
+describe("el alta en coexistencia (082)", () => {
+  const app: AppEmbebida = {
+    source: "env",
+    appId: "1715957376325225",
+    configId: "998877",
+    secret: "secreto-de-la-app",
+    graphVersion: "v25.0",
+  };
+  const base = {
+    organizationId: "org_1",
+    app,
+    code: "code-bueno",
+    wabaId: "160228957180064" as string | null,
+    phoneNumberId: "555" as string | null,
+    pin: "123456" as string | null,
+    coexistence: true,
+  };
+  const llamadasA = (trozo: string) =>
+    fetchMock.mock.calls.filter(([url]) => String(url).includes(trozo)).length;
+
+  it("con cuenta y número: guarda con la bandera, sin /register y sin PIN aunque se mande uno", async () => {
+    respond({ data: [numero("555")] });
+    const r = await completarAltaEmbebida(base);
+    expect(llamadasA("/register")).toBe(0);
+    expect(r).toMatchObject({ registered: false, coexistence: true, phoneNumberId: "555" });
+    expect(r.generatedPin).toBeUndefined();
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ phoneNumberId: "555", coexistence: true }));
+    expect(mocks.webhook).toHaveBeenCalled();
+  });
+
+  it("sin número: el único de la cuenta; con varios, el único que Meta reporta en la app", async () => {
+    respond({ data: [numero("555")] });
+    expect((await completarAltaEmbebida({ ...base, phoneNumberId: null })).phoneNumberId).toBe("555");
+
+    respond({ data: [numero("444"), numero("555")] });
+    respond({ id: "444", is_on_biz_app: false });
+    respond({ id: "555", is_on_biz_app: true });
+    const r = await completarAltaEmbebida({ ...base, code: "c2", phoneNumberId: null });
+    expect(r.phoneNumberId).toBe("555");
+    expect(llamadasA("is_on_biz_app")).toBe(2);
+    expect(llamadasA("/register")).toBe(0);
+  });
+
+  it("con varios en la app (o ninguno) no adivina y no guarda", async () => {
+    respond({ data: [numero("444"), numero("555")] });
+    respond({ is_on_biz_app: true });
+    respond({ is_on_biz_app: true });
+    await expect(completarAltaEmbebida({ ...base, phoneNumberId: null })).rejects.toMatchObject({
+      code: "numero_no_identificado",
+    });
+    respond({ data: [numero("444"), numero("555")] });
+    respond({ is_on_biz_app: false });
+    respond({ error: { message: "x", code: 100 } }, 400);
+    await expect(completarAltaEmbebida({ ...base, code: "c2", phoneNumberId: null })).rejects.toMatchObject({
+      code: "numero_no_identificado",
+    });
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("sin cuenta: la lee de la autorización (debug_token con el token de la app)", async () => {
+    respond({
+      data: {
+        app_id: "1715957376325225",
+        is_valid: true,
+        granular_scopes: [
+          { scope: "whatsapp_business_messaging", target_ids: ["999"] },
+          { scope: "whatsapp_business_management", target_ids: ["160228957180064"] },
+        ],
+      },
+    });
+    respond({ data: [numero("555")] });
+    const r = await completarAltaEmbebida({ ...base, wabaId: null, phoneNumberId: null });
+    expect(r.wabaId).toBe("160228957180064");
+    const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
+    expect(url).toContain("debug_token?input_token=EAAG-del-cliente");
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      "Bearer 1715957376325225|secreto-de-la-app"
+    );
+    expect(graphCall(1).url).toContain("/160228957180064/phone_numbers?");
+  });
+
+  it("una autorización de otra app, o con dos cuentas, falla sin guardar", async () => {
+    respond({ data: { app_id: "otra", is_valid: true, granular_scopes: [] } });
+    await expect(completarAltaEmbebida({ ...base, wabaId: null })).rejects.toMatchObject({
+      code: "exchange_failed",
+    });
+    respond({
+      data: {
+        app_id: "1715957376325225",
+        is_valid: true,
+        granular_scopes: [{ scope: "whatsapp_business_management", target_ids: ["1", "2"] }],
+      },
+    });
+    await expect(completarAltaEmbebida({ ...base, code: "c2", wabaId: null })).rejects.toMatchObject({
+      code: "cuenta_no_identificada",
+    });
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+});
+
 describe("la ruta /api/settings/whatsapp/embedded", () => {
   const post = (body: unknown, origin = "https://crm.ejemplo.test") =>
     POST(
@@ -281,9 +415,11 @@ describe("la ruta /api/settings/whatsapp/embedded", () => {
     );
   const valido = { code: "code-bueno", wabaId: "160228957180064", phoneNumberId: "555", pin: null };
 
-  it("sin configuración, GET y POST responden 404 (CA-1)", async () => {
+  it("sin app, GET dice ready:false (la tarjeta pide la app) y POST responde 404", async () => {
     env.META_APP_ID = undefined;
-    expect((await GET()).status).toBe(404);
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ready: false, canManage: true, source: null, appId: null });
     expect((await post(valido)).status).toBe(404);
   });
 
@@ -293,9 +429,14 @@ describe("la ruta /api/settings/whatsapp/embedded", () => {
     expect(data).toEqual({
       ready: true,
       canManage: true,
+      source: "env",
       appId: "1715957376325225",
       configId: "998877",
+      appName: null,
+      secretLast4: null,
+      verifiedAt: null,
       graphVersion: "v25.0",
+      publicDomain: "crm.ejemplo.test",
     });
     expect(JSON.stringify(data)).not.toContain("secreto");
     mocks.session.mockResolvedValue({ organizationId: "org_1", userId: "usr_2", role: "member" });
@@ -308,6 +449,8 @@ describe("la ruta /api/settings/whatsapp/embedded", () => {
     mocks.session.mockResolvedValue({ organizationId: "org_1", userId: "usr_1", role: "owner" });
     expect((await post(valido, "https://evil.test")).status).toBe(403);
     expect((await post({ ...valido, pin: "12" })).status).toBe(422);
+    // 082 — sin cuenta solo vale en coexistencia
+    expect((await post({ ...valido, wabaId: null })).status).toBe(422);
     expect(canjes).toHaveLength(0);
   });
 
@@ -320,6 +463,15 @@ describe("la ruta /api/settings/whatsapp/embedded", () => {
     expect(data).toMatchObject({ connected: true, phoneNumberId: "555", registered: true, webhook: WEBHOOK_OK });
     expect(data.generatedPin).toMatch(/^\d{6}$/);
     expect(JSON.stringify(data)).not.toContain("EAAG-del-cliente");
+  });
+
+  it("082 — coexistencia: sin PIN generado y con la bandera en la respuesta", async () => {
+    respond({ data: [numero("555")] });
+    const res = await post({ ...valido, coexistence: true });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data).toMatchObject({ connected: true, registered: false, coexistence: true });
+    expect(data.generatedPin).toBeUndefined();
   });
 
   it("un fallo de Meta vuelve como error legible, sin guardar", async () => {

@@ -13,7 +13,8 @@ import { reintentarConexiones, useCaidaDesde } from "./estado-conexion";
 export function BandaSinConexion() {
   const caidaDesde = useCaidaDesde();
   const [enLinea, setEnLinea] = useState(true);
-  const [ahora, setAhora] = useState(() => Date.now());
+  // La caída que ya cruzó los 4 s (se marca desde un temporizador, no se sondea).
+  const [vencida, setVencida] = useState<number | null>(null);
 
   useEffect(() => {
     const actualizar = () => setEnLinea(navigator.onLine);
@@ -26,15 +27,18 @@ export function BandaSinConexion() {
     };
   }, []);
 
-  // Mientras haya una caída, se vuelve a mirar el reloj para cruzar los 4 s.
+  // Una caída enciende la banda al cruzar los 4 s: un temporizador hasta ese
+  // momento (si ya los pasó, en el siguiente turno).
   useEffect(() => {
     if (caidaDesde === null) return;
-    setAhora(Date.now());
-    const t = setInterval(() => setAhora(Date.now()), 1000);
-    return () => clearInterval(t);
+    const t = setTimeout(
+      () => setVencida(caidaDesde),
+      Math.max(0, caidaDesde + RETRASO_BANDA_MS - Date.now())
+    );
+    return () => clearTimeout(t);
   }, [caidaDesde]);
 
-  const sinTiempoReal = caidaDesde !== null && ahora - caidaDesde >= RETRASO_BANDA_MS;
+  const sinTiempoReal = caidaDesde !== null && vencida === caidaDesde;
   if (enLinea && !sinTiempoReal) return null;
 
   return (

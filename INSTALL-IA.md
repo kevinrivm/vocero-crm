@@ -10,7 +10,13 @@
 > ningún otro archivo**: Coolify descarga la imagen publicada y los secretos
 > viven como variables de la plataforma.
 
-**Imagen**: `ghcr.io/kevinrivm/vocero-crm:2.12.0` (GitHub Container Registry,
+> **¿Estás en el chat de Claude con el conector de Hostinger** (herramientas
+> `VPS_*` y `DNS_*`) y sin terminal? Ve directo a la
+> [Ruta C](#ruta-c--conector-de-hostinger-sin-terminal): no clonas nada, no
+> generas secretos y solo necesitas el dominio. Es una ruta adicional: con
+> Coolify o con terminal, las Rutas A y B de abajo siguen igual.
+
+**Imagen**: `ghcr.io/kevinrivm/vocero-crm:2.14.1` (GitHub Container Registry,
 una etiqueta por versión, `linux/amd64`, escucha en el puerto `3000`).
 
 **Repositorio**: `https://github.com/kevinrivm/vocero-crm` (público, rama `main`,
@@ -89,12 +95,12 @@ enciende el agente en la pantalla Agente (solo se deja con Nea en línea).
    (`database` tipo `postgresql`), con la contraseña generada y base `vocero`.
    Anota su host interno (algo como `<uuid>:5432`).
 2. **Aplicación**: en el mismo proyecto, crea una app de tipo **Docker Image**
-   con la imagen `ghcr.io/kevinrivm/vocero-crm`, la etiqueta `2.12.0`, puerto
+   con la imagen `ghcr.io/kevinrivm/vocero-crm`, la etiqueta `2.14.1`, puerto
    expuesto `3000` y el dominio del usuario con HTTPS (MCP: `application`
    con `action: create_dockerimage`, el `project_uuid`, el
    `server_uuid` y el `environment_name` del proyecto,
    `docker_registry_image_name: ghcr.io/kevinrivm/vocero-crm`,
-   `docker_registry_image_tag: 2.12.0`, `ports_exposes: "3000"`,
+   `docker_registry_image_tag: 2.14.1`, `ports_exposes: "3000"`,
    `domains: https://<dominio>` e `instant_deploy: false`). Coolify descarga
    la imagen: no hay repositorio, GitHub App ni deploy keys que configurar, ni
    build en el VPS. No la despliegues todavía: primero el volumen y las
@@ -117,7 +123,7 @@ enciende el agente en la pantalla Agente (solo se deja con Nea en línea).
 6. **Despliega** y espera el healthcheck verde (`/api/health`; el start-period
    cubre las migraciones).
 7. **Verifica**: `https://<dominio>/api/health` responde
-   `{"ok":true,"version":"2.12.0",…}` y `https://<dominio>/login` carga. Si la
+   `{"ok":true,"version":"2.14.1",…}` y `https://<dominio>/login` carga. Si la
    respuesta trae `"mediaWritable"` (desde 1.5.0), `true`
    confirma que el volumen del paso 3 quedó bien montado.
 
@@ -160,7 +166,93 @@ docker compose up -d
   `BRAIN_HEALTH_URL` en el `.env` (valores en `docs/migrar-a-2.0.md`) y
   `docker compose up -d`.
 - Verifica: `docker compose ps` (tres servicios healthy, cuatro con Nea) y
-  `https://<dominio>/api/health` → `{"ok":true,"version":"2.12.0",…}` (`"mediaWritable":true` confirma el volumen).
+  `https://<dominio>/api/health` → `{"ok":true,"version":"2.14.1",…}` (`"mediaWritable":true` confirma el volumen).
+
+## Ruta C — conector de Hostinger (sin terminal)
+
+Para el asistente que trabaja **solo con el conector de Hostinger** (el chat de
+Claude, incluso en el plan gratis). Todo se hace con herramientas del
+conector: DNS, firewall, snapshot y Docker Manager. No hay repo que clonar ni
+`.env` que escribir: el compose
+`https://raw.githubusercontent.com/kevinrivm/vocero-crm/main/deploy/hostinger/docker-compose.yml`
+se basta solo y genera sus secretos en el primer arranque (volumen
+`vocero_secrets`).
+
+Reglas de esta ruta (mandan sobre las «Reglas para el asistente»):
+
+- **Pregunta solo el dominio**, y solo si el usuario no lo dio (p. ej.
+  `crm.midominio.com`). Nada de OpenRouter ni de rutas: la IA se pega luego en
+  Ajustes → IA.
+- **No generes, pidas ni muestres secretos.** Los crea el servicio `secrets`
+  y nunca salen del VPS. No leas el volumen `vocero_secrets`.
+- **Gasta pocos tokens**: no leas el resto del repo ni el compose (ya está
+  probado), no repitas listados enteros de la API en el chat y, en los logs,
+  pide solo las últimas líneas.
+- **Pide permiso antes de lo destructivo** (reinstalar el sistema operativo,
+  borrar proyectos o registros DNS existentes, restaurar un snapshot).
+
+Pasos (los nombres son los del MCP de Hostinger; si alguno cambió, usa el
+equivalente):
+
+1. **El VPS.** `VPS_getVirtualMachinesV1` → toma el `id` y la IPv4 del VPS
+   (si hay varios, pregunta cuál). Vocero necesita unos 2 GB de RAM libres.
+2. **DNS.** Con `DNS_getDNSRecordsV1` del dominio raíz (`midominio.com`)
+   mira si ya existe el registro del subdominio. Con `DNS_updateDNSRecordsV1`
+   crea un registro **A** `crm` → IPv4 del VPS, TTL 300, **sin pisar los demás
+   registros** (`overwrite: false`; si ya había un A de `crm` con otra IP,
+   pregunta antes de reemplazarlo). Si el dominio no está en Hostinger, dile
+   al usuario el registro exacto que debe crear en su proveedor y sigue.
+3. **Firewall.** `VPS_createNewFirewallV1` (nombre `vocero`), y con
+   `VPS_createFirewallRuleV1` tres reglas (`protocol: TCP`, `source: any`,
+   `source_detail: any`): **22**, **80** y **443**. Nada más. Luego
+   `VPS_activateFirewallV1` sobre el VPS. (Sin el 22 el usuario pierde SSH;
+   sin el 80, Caddy no saca el certificado.)
+4. **Snapshot.** `VPS_createSnapshotV1` antes de desplegar: es el «volver
+   atrás». Hostinger guarda uno por VPS y el nuevo reemplaza al anterior: si
+   ya había uno, avísalo en una línea.
+5. **Desplegar.** `VPS_createNewProjectV1` con:
+   - `project_name`: `vocero`
+   - `content`: la URL raw de arriba (la del archivo; **no** la del repo: con
+     la del repo el Docker Manager busca `docker-compose.yaml` en la rama
+     `master` y no lo encuentra)
+   - `environment`: una línea `CLAVE=valor` por variable; basta con
+     ```
+     DOMAIN=crm.midominio.com
+     ```
+     Opcionales: `ALLOWED_WA_IDS=521…` (Nea solo le contesta a ese número
+     mientras se prueba), `CHANNELS`, `AGENDA`, `ATRIBUCION` (ver
+     `.env.example`).
+   Si el VPS no tiene Docker, la herramienta lo dice: no reinstales el sistema
+   sin preguntar (borra el disco).
+6. **Esperar a que quede sano.** Consulta `VPS_getProjectContainersV1` o
+   `VPS_getProjectLogsV1` (`vocero`) cada ~30 s, unas 10 veces como mucho. Lo
+   esperado: `secrets` termina con `[secrets] generados`, `postgres`, `app` y
+   `nea` quedan *healthy*, y `caddy` dice `certificate obtained successfully`.
+   El primer arranque tarda 1–3 min (descarga de imágenes + migraciones).
+   Luego confirma `https://<dominio>/api/health` → `{"ok":true,"version":"2.14.1",…}`
+   si tienes cómo abrir una URL; si no, bastan los logs.
+7. **Entregar.** Dale al usuario `https://<dominio>` y el
+   [Cierre](#cierre-obligatorio-decirlo-al-usuario): **el primer usuario que
+   se registra es el dueño** de la organización y después el registro público
+   se cierra solo. Nea ya está conectada; se enciende en **Agente** después
+   de pegar la llave de IA en Ajustes → IA.
+
+Cambios después (no hay edición en el Docker Manager):
+
+- **Actualizar o cambiar una variable**: `VPS_createNewProjectV1` otra vez con
+  el **mismo** `project_name` (`vocero`), la URL y el `environment` completo.
+  Los volúmenes (base, adjuntos, secretos y certificados) se conservan.
+  `VPS_updateProjectV1` vuelve a bajar las imágenes; `VPS_restartProjectV1`
+  reinicia.
+- **Nunca** borres el volumen `vocero_secrets`: sin `ENCRYPTION_KEY` las
+  credenciales guardadas (token de WhatsApp, llave de IA) quedan ilegibles, y
+  sin la contraseña de Postgres la app no entra a su base.
+- Diagnóstico propio de esta ruta:
+  - `caddy` no saca el certificado → el registro A aún no propaga o el
+    firewall no deja el 80/443.
+  - `bind: address already in use` en 80/443 → otro proyecto (o la plantilla
+    del VPS con Traefik) ya los ocupa: pregunta antes de pararlo.
+  - Falta `DOMAIN` → el proyecto no arranca y lo dice en el error.
 
 ## Cierre (obligatorio decirlo al usuario)
 
@@ -187,7 +279,7 @@ docker compose up -d
 - App unhealthy al arrancar → revisa logs del contenedor: casi siempre es una
   variable faltante (la validación de entorno lista cuál) o la BD inaccesible.
 - Coolify no puede descargar la imagen → revisa la etiqueta: va sin `v`
-  (`2.12.0`, no `v2.12.0`). En un VPS ARM la imagen no corre: usa la variante
+  (`2.14.1`, no `v2.14.1`). En un VPS ARM la imagen no corre: usa la variante
   que construye desde el código.
 - `ENCRYPTION_KEY` inválida → debe ser EXACTAMENTE 32 bytes en base64
   (44 caracteres): regénérala con `openssl rand -base64 32`.

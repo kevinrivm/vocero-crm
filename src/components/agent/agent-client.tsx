@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { BrainStatusCard } from "@/components/agent/brain-status-card";
@@ -54,12 +55,14 @@ export function AgentClient() {
   // «Quién responde»: se refresca solo, porque la última llamada del cerebro
   // externo y su /health cambian sin que nadie toque esta pantalla.
   const [brain, setBrain] = useState<BrainStatusDto | null>(null);
+  const [brainAt, setBrainAt] = useState(0);
 
   const loadBrain = useCallback(async () => {
     const b = await fetch("/api/agent/brain-status")
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     setBrain(b);
+    setBrainAt(Date.now());
   }, []);
 
   const refetch = useCallback(async () => {
@@ -79,9 +82,7 @@ export function AgentClient() {
     if (size) setKbSize(size);
   }, [loadBrain]);
 
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
+  useCargar(refetch);
 
   useEffect(() => {
     const id = setInterval(() => void loadBrain(), 30_000);
@@ -187,7 +188,7 @@ export function AgentClient() {
 
       {brain && (
         <div className="mx-4 mt-4 sm:mx-6 sm:mt-6">
-          <BrainStatusCard status={brain} />
+          <BrainStatusCard status={brain} now={brainAt} />
         </div>
       )}
 
@@ -297,8 +298,13 @@ function ProfileSection({
   profile: Profile;
   onSave: (patch: Partial<Profile>) => Promise<boolean>;
 }) {
+  // El perfil guardado manda: si cambia, el formulario lo sigue (en el render).
   const [form, setForm] = useState(profile);
-  useEffect(() => setForm(profile), [profile]);
+  const [perfilVisto, setPerfilVisto] = useState(profile);
+  if (profile !== perfilVisto) {
+    setPerfilVisto(profile);
+    setForm(profile);
+  }
 
   return (
     <Card>

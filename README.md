@@ -5,6 +5,12 @@
 
 **El CRM de WhatsApp open source para tu agente de IA, con un Laboratorio que lo pone a prueba.**
 
+> 🤖 **¿Eres un asistente de IA instalando Vocero?** Sigue
+> [INSTALL-IA.md](INSTALL-IA.md): Ruta A (Coolify, la recomendada), Ruta B
+> (docker compose) o, además, la **Ruta C** para el conector de Hostinger sin
+> terminal: un solo archivo, `deploy/hostinger/docker-compose.yml`, y solo la
+> variable `DOMAIN`.
+
 Vocero es un CRM self-hosted y gratuito para negocios que venden por WhatsApp:
 bandeja en tiempo real, pipeline de ventas, el perfil y el conocimiento de tu
 agente, y un **Laboratorio** donde clientes simulados lo evalúan antes de que
@@ -310,7 +316,7 @@ Meta y tu proveedor LLM opcional.
 ## Instalación (~15 minutos)
 
 Cada versión se publica como imagen de Docker:
-`ghcr.io/kevinrivm/vocero-crm:<versión>` (p. ej. `2.12.0`). Instalar desde
+`ghcr.io/kevinrivm/vocero-crm:<versión>` (p. ej. `2.14.1`). Instalar desde
 la imagen es el camino recomendado: tu servidor la descarga en vez de
 construirla. Construir desde el código sigue funcionando, y es lo que
 necesitas en un VPS ARM o si tu fork cambia el código.
@@ -362,7 +368,7 @@ código si no la encuentra ni en el registro ni en tu máquina. Así que:
   `--build` Compose puede correr la oficial en vez de tus cambios.
 
 Caddy emite el certificado HTTPS solo. Verifica con
-`https://crm.tudominio.com/api/health` → `{"ok":true,"version":"2.12.0",…}`.
+`https://crm.tudominio.com/api/health` → `{"ok":true,"version":"2.14.1",…}`.
 
 ### Otras plataformas: Render, Fly y Railway
 
@@ -371,7 +377,7 @@ imagen publicada, montan `/data` y vigilan `/api/health`; cada uno declara lo
 que su plataforma le deja declarar y documenta, en comentarios, lo que queda a
 mano. La imagen va fijada a la versión (una prueba lo exige). Verifica igual
 que arriba: `curl -s https://<tu-url>/api/health` →
-`{"ok":true,"version":"2.12.0",…,"mediaWritable":true}`.
+`{"ok":true,"version":"2.14.1",…,"mediaWritable":true}`.
 
 **Render** — [`render.yaml`](render.yaml) es un Blueprint completo: servicio
 web desde la imagen, base Postgres gestionada, disco de 1 GB en `/data`,
@@ -404,7 +410,7 @@ el dominio y las variables se crean con la CLI, con los comandos exactos
 escritos en el propio archivo (`railway add --database postgres`,
 `railway volume add --mount-path /data`, `railway domain --port 3000`,
 `railway variable set …`, `railway up`). Para la imagen publicada sin build:
-`railway add --image ghcr.io/kevinrivm/vocero-crm:2.12.0`, y entonces el
+`railway add --image ghcr.io/kevinrivm/vocero-crm:2.14.1`, y entonces el
 healthcheck se fija en el panel. Railway declaró obsoleto este formato a
 favor de su Infrastructure as Code (`.railway/railway.ts`); lo sigue leyendo
 hasta el 2026-12-01.
@@ -475,13 +481,14 @@ Embedded Signup. Hay dos formas de obtenerlo:
 
 ### Modo directo (el negocio tiene su propia app de Meta)
 
-> **Atajo: «Conectar con Meta».** Con `META_APP_ID`,
-> `META_EMBEDDED_CONFIG_ID` y `META_APP_SECRET` en la instancia, Ajustes →
-> WhatsApp muestra un botón que abre la ventana oficial de Meta (Embedded
+> **Atajo: «Conectar con Meta».** Con la app de Meta guardada en Ajustes →
+> WhatsApp (App ID, Configuration ID y clave secreta; o, de respaldo,
+> `META_APP_ID`, `META_EMBEDDED_CONFIG_ID` y `META_APP_SECRET` en la
+> instancia), Ajustes → WhatsApp muestra un botón que abre la ventana oficial de Meta (Embedded
 > Signup v4) y deja el número conectado sin pegar tokens: registra el número y
 > el webhook solo. Qué poner en el panel de Meta (dominios, configuración de
-> login): [docs/embedded-signup.md](docs/embedded-signup.md). Sin esas
-> variables, sigue el alta manual de abajo.
+> login): [docs/embedded-signup.md](docs/embedded-signup.md). Sin app de
+> Meta, sigue el alta manual de abajo.
 
 1. Crea una app en [developers.facebook.com](https://developers.facebook.com)
    con el producto WhatsApp y vincula tu número.

@@ -122,7 +122,9 @@ try {
   // Un filtro puesto: solo las tres de esta corrida.
   await buscador.fill(`Atajos ${S}`);
   await espera(400);
-  const orden = (await page.locator("ul > li button").allInnerTexts()).map((t) => NOMBRES.find((n) => t.includes(n))).filter(Boolean);
+  // Solo la lista de conversaciones (la de «Fijar chat»): la de mensajes encontrados
+  // (079) también trae esos nombres y llega tras su propia espera.
+  const orden = (await page.locator('ul:has(button[aria-label="Fijar chat"]) > li button:not([aria-label])').allInnerTexts()).map((t) => NOMBRES.find((n) => t.includes(n))).filter(Boolean);
   ok("la búsqueda deja las tres", orden.length === 3, JSON.stringify(orden));
   const activa = async () => {
     const t = await page.locator('ul > li button[aria-current="true"]').innerText().catch(() => "");

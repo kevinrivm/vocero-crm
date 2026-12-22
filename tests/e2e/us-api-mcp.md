@@ -32,6 +32,12 @@ proceso.
    MCP con el token; el refresco rota y apaga el acceso viejo; Apps conectadas
    la lista y desconectarla apaga el token. Un miembro solo concede leer y
    operar.
+   **6b. `client_id` por URL** (Client ID Metadata Document, como se presenta
+   Muse de Meta): los metadatos anuncian `client_id_metadata_document_supported`;
+   un documento que dice ser de otra URL no se acepta; el bueno enseña el
+   consentimiento con su nombre; un regreso que no publica se rechaza; canje,
+   refresco, Apps conectadas (una sola copia `vcu_…`) y revocar con la URL
+   como `client_id` funcionan igual que con un cliente registrado.
 7. **Revocar** una llave la apaga en la siguiente petición.
 8. **La pantalla.** «API y MCP» en el menú; crear una llave con «Configurar el
    agente» enseña el valor una vez y sirve; la URL del MCP es la pública; la

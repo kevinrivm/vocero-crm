@@ -108,6 +108,8 @@ export const invitation = pgTable("invitation", {
   inviterId: text("inviter_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
+  // better-auth 1.7 lo exige en el plugin organization (las filas viejas toman now()).
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 /* ============================================================
@@ -497,6 +499,13 @@ export const message = pgTable(
     editedAt: timestamp("edited_at"),
     /** 074 — El texto (o pie) con el que llegó, antes de la primera edición. */
     originalText: text("original_text"),
+    /**
+     * #196 — Hora (según Meta) en que quien lo mandó lo borró en WhatsApp;
+     * NULL = no se borró. El renglón se queda: la bandeja oculta el
+     * contenido, como WhatsApp, y el equipo puede abrir el original. Hoy solo
+     * lo manda WhatsApp en coexistencia (`type: "revoke"`).
+     */
+    deletedAt: timestamp("deleted_at"),
     waTimestamp: timestamp("wa_timestamp"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -581,6 +590,12 @@ export const metaCredentials = pgTable(
     status: text("status", { enum: ["connected", "reconnect_required"] })
       .notNull()
       .default("connected"),
+    /**
+     * 082 — El número vive también en la app WhatsApp Business del teléfono
+     * (coexistencia): se conectó con esa variante del Embedded Signup. Nadie
+     * debe registrarlo por Cloud API: lo sacaría de la app.
+     */
+    coexistence: boolean("coexistence").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -1256,6 +1271,43 @@ export const aiCredentials = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("ai_credentials_org_uq").on(t.organizationId)]
+);
+
+/* ============================================================
+ * 081 — La app de Meta de «Conectar con Meta» (Ajustes → WhatsApp)
+ * ============================================================ */
+
+/**
+ * La app de Meta con la que ESTA organización hace el Embedded Signup. Una
+ * fila por organización. App ID y Configuration ID en claro (viajan al
+ * navegador para `FB.init`/`FB.login`); el App Secret cifrado y hacia fuera
+ * solo `secret_last4`.
+ *
+ * Sin fila, `META_APP_ID` + `META_EMBEDDED_CONFIG_ID` + `META_APP_SECRET`
+ * del entorno son el respaldo; con fila, la fila manda. El secreto de aquí
+ * SOLO canjea el `code`: la firma de los webhooks sigue con el del entorno.
+ */
+export const metaAppSettings = pgTable(
+  "meta_app_settings",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    configId: text("config_id").notNull(),
+    secretCipher: text("secret_cipher").notNull(),
+    secretIv: text("secret_iv").notNull(),
+    secretTag: text("secret_tag").notNull(),
+    secretLast4: text("secret_last4").notNull(),
+    /** El nombre que dio Meta al verificar; null si no se pudo leer. */
+    appName: text("app_name"),
+    /** Cuándo Meta reconoció App ID + secreto; null = guardada sin verificar. */
+    verifiedAt: timestamp("verified_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("meta_app_settings_org_uq").on(t.organizationId)]
 );
 
 /* ============================================================
