@@ -40,7 +40,7 @@ export type BoardLead = {
   priority: PriorityValue | null;
 };
 
-export function PipelineClient() {
+export function PipelineClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const { t: tr } = useI18n();
 
   const [stages, setStages] = useState<StageDto[]>([]);
@@ -176,8 +176,10 @@ export function PipelineClient() {
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
         <h2 className="text-[17px] font-bold tracking-tight">{tr("Pipeline")}</h2>
-        <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
-          <Settings2 className="h-4 w-4" /> {tr(" Gestionar etapas")}</Button>
+        {puedeConfigurar && (
+          <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
+            <Settings2 className="h-4 w-4" /> {tr(" Gestionar etapas")}</Button>
+        )}
       </header>
 
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna

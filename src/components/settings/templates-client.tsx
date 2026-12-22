@@ -103,7 +103,7 @@ function normalizeName(value: string): string {
     .replace(/[^a-z0-9_]/g, "");
 }
 
-export function TemplatesClient() {
+export function TemplatesClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const { t: tr } = useI18n();
 
   const [templates, setTemplates] = useState<TemplateDto[] | null>(null);
@@ -184,7 +184,7 @@ export function TemplatesClient() {
             >
               <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
               {tr("Actualizar estado")}</Button>
-            {!creating && (
+            {puedeConfigurar && !creating && (
               <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus className="h-4 w-4" />
                 {tr("Nueva plantilla")}</Button>
@@ -211,11 +211,17 @@ export function TemplatesClient() {
               icon={FileText}
               className="rounded-lg border border-dashed"
               title={tr("Todavía no tienes plantillas")}
-              description={tr("Crea la primera para poder escribirle a un cliente cuando pasen las 24 horas. Puedes empezar con un ejemplo.")}
+              description={
+                puedeConfigurar
+                  ? tr("Crea la primera para poder escribirle a un cliente cuando pasen las 24 horas. Puedes empezar con un ejemplo.")
+                  : tr("Las crea el propietario o un administrador. Cuando haya una aprobada, podrás usarla desde la Bandeja.")
+              }
               action={
-                <Button size="sm" onClick={() => setCreating(true)}>
-                  <Plus className="h-4 w-4" />
-                  {tr("Crear mi primera plantilla")}</Button>
+                puedeConfigurar && (
+                  <Button size="sm" onClick={() => setCreating(true)}>
+                    <Plus className="h-4 w-4" />
+                    {tr("Crear mi primera plantilla")}</Button>
+                )
               }
             />
           )
