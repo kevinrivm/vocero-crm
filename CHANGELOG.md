@@ -5,7 +5,17 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
-## Sin publicar
+## 2.18.0 — 2026-12-22
+
+Dile a Vocero a qué se dedica el negocio y el agente sigue las reglas de
+cuidado de ese sector. El primero es «Salud y estética». Quien no elija sector
+no nota ningún cambio.
+
+**Para actualizar:** redespliega con la etiqueta `2.18.0`. La migración `0038`
+se aplica sola al arrancar y solo agrega una columna. Sin variables nuevas.
+**Actualiza también Nea a la `2.1.0`:** una anterior no conoce el sector, y la
+pantalla Agente lo avisa. Con `docker compose` ya viene fijada, salvo que
+tengas `NEA_VERSION` en tu `.env`: ahí cámbiala tú.
 
 ### Nuevo
 
@@ -13,14 +23,14 @@ imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
   @nicoloaiza). Con «Salud y estética», el agente no diagnostica, no promete
   resultados ni juzga fotos del caso: ofrece la valoración presencial y pasa a
   una persona las dudas clínicas. Esas reglas pesan más que las instrucciones y
-  el conocimiento. También valen para los seguimientos automáticos.
-- **Necesita una Nea que conozca el sector.** Con una anterior, la pantalla
-  avisa que tu agente puede no seguir esas reglas.
-- Se elige también por la API y el MCP (`sector`). Solo lo cambian el
+  el conocimiento, y también valen para los seguimientos automáticos. Es una
+  IA: el riesgo baja mucho, pero conviene probarlo en el Laboratorio.
+- **Se elige también por la API y el MCP** (`sector`). Solo lo cambian el
   propietario y los administradores.
-
-Quien no elija un sector queda en General y no nota ningún cambio. Migración
-`0038`, que solo agrega una columna.
+- **Nea 2.1.0** en las instalaciones con `docker compose`, Hostinger y Render.
+  Además del sector, si promete que alguien va a escribir, pasa la conversación
+  a una persona, y ya no se queda callada sin aviso
+  ([sus cambios](https://github.com/kevinrivm/nea-agent/releases/tag/v2.1.0)).
 
 ## 2.17.0 — 2026-12-22
 
