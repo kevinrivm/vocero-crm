@@ -74,6 +74,10 @@ export async function guardarEvento(params: {
       fuente: params.fuente,
       payload: params.payload as object,
       huella,
+      // El reclamo usa el reloj de la app en milisegundos. El default de
+      // Postgres puede quedar unas fracciones por delante y demorar la
+      // primera ingesta hasta el barrido, incluso para un eco humano.
+      notBefore: new Date(),
     })
     .onConflictDoNothing({ target: schema.webhookEvent.huella })
     .returning({ id: schema.webhookEvent.id });

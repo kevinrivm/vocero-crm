@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gt, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { AtencionHumana } from "@/server/brains/contract";
+import { fechaMensajeParaDespacho } from "@/server/brains/fecha-mensaje";
 
 /**
  * 076 — «Hubo una persona»: lo que el cerebro necesita saber cuando vuelve.
@@ -38,11 +39,12 @@ export function recortarParaNota(texto: string | null): string | null {
 
 export async function atencionHumanaPara(
   organizationId: string,
-  conv: { id: string; lastTeamOutAt: Date | null },
+  conv: { id: string; lastTeamOutAt: Date | null; channel: string },
   enLaRafaga: readonly string[]
 ): Promise<AtencionHumana | null> {
   if (!conv.lastTeamOutAt) return null;
   const m = schema.message;
+  const fecha = fechaMensajeParaDespacho(conv.channel);
   const db = getDb();
 
   const [ia] = await db
@@ -55,17 +57,17 @@ export async function atencionHumanaPara(
   if (ia && ia.at.getTime() >= conv.lastTeamOutAt.getTime()) return null;
 
   const despues: SQL[] = [eq(m.conversationId, conv.id), eq(m.aiGenerated, false)];
-  if (ia) despues.push(gt(m.createdAt, ia.at));
+  if (ia) despues.push(sql`${fecha} > ${ia.at.toISOString()}::timestamp`);
 
   const [primero] = await db
-    .select({ at: m.createdAt })
+    .select({ at: fecha })
     .from(m)
     .where(scoped(m.organizationId, organizationId, and(...despues, eq(m.direction, "out"), ne(m.status, "failed"))))
-    .orderBy(asc(m.createdAt))
+    .orderBy(asc(fecha))
     .limit(1);
 
   const filas = await db
-    .select({ at: m.createdAt, direction: m.direction, type: m.type, text: m.text })
+    .select({ at: fecha, direction: m.direction, type: m.type, text: m.text })
     .from(m)
     .where(
       scoped(
@@ -78,7 +80,7 @@ export async function atencionHumanaPara(
         )
       )
     )
-    .orderBy(desc(m.createdAt))
+    .orderBy(desc(fecha))
     .limit(MAX_MENSAJES_ATENCION);
 
   return armarAtencion(primero?.at ?? conv.lastTeamOutAt, conv.lastTeamOutAt, filas.reverse());
