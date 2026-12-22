@@ -65,6 +65,13 @@ function createAuth() {
     plugins: [organization({ creatorRole: "owner" })],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // El plugin publica sus propias rutas de equipo, con otras reglas: ahí
+        // un administrador nombra a otros y saca gente, y cualquiera crea una
+        // organización. Vocero no las usa; el equipo se maneja solo por
+        // `/api/settings/team`, que es del propietario.
+        if (ctx.path.startsWith("/organization/")) {
+          throw new APIError("NOT_FOUND", { message: "No existe" });
+        }
         // Rate limit por IP en login/registro (FR-062): 10 / 10 min → 429.
         if (RATE_LIMITED_PATHS.has(ctx.path)) {
           const ip = clientIp(ctx.headers);

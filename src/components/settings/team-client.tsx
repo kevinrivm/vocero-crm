@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useCargar } from "@/components/use-cargar";
-import { systemText } from "@/lib/i18n";
+import { systemText, type MessageKey } from "@/lib/i18n";
 import { useI18n } from "@/components/i18n-provider";
 import { UserPlus } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
@@ -20,7 +20,14 @@ type Member = {
   createdAt: string;
 };
 
-export function TeamClient() {
+const ROLES: Record<string, MessageKey> = {
+  owner: "Propietario",
+  admin: "Administrador",
+  member: "Miembro",
+};
+
+/** Dar de alta y cambiar roles es del propietario; los demás ven la lista. */
+export function TeamClient({ esPropietario = false }: { esPropietario?: boolean }) {
   const { t: tr } = useI18n();
 
   const [members, setMembers] = useState<Member[]>([]);
@@ -30,6 +37,8 @@ export function TeamClient() {
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cambiando, setCambiando] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/settings/team").catch(() => null);
@@ -48,6 +57,26 @@ export function TeamClient() {
     setTempPassword(
       Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("")
     );
+  }
+
+  async function cambiarRol(m: Member, role: "admin" | "member") {
+    setCambiando(m.id);
+    setAviso(null);
+    const res = await fetch(`/api/settings/team/${m.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role }),
+    }).catch(() => null);
+    if (res?.ok) {
+      setMembers((lista) => lista.map((x) => (x.id === m.id ? { ...x, role } : x)));
+      setAviso({ ok: true, texto: tr("Listo, el cambio ya vale. Si esa persona tiene Vocero abierto, que recargue la página.") });
+    } else {
+      const data = (await res?.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+      setAviso({ ok: false, texto: systemText(tr.locale, data?.error?.message ?? tr("No se pudo cambiar el rol")) });
+    }
+    setCambiando(null);
   }
 
   async function create() {
@@ -76,7 +105,7 @@ export function TeamClient() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <Card>
+      {esPropietario && <Card>
         <CardHeader>
           <CardTitle>{tr("Crear cuenta de equipo")}</CardTitle>
           <CardDescription>
@@ -136,24 +165,43 @@ export function TeamClient() {
             {saving ? tr("Creando…") : tr("Crear cuenta")}
           </Button>
         </CardContent>
-      </Card>
+      </Card>}
 
       <div className="space-y-2">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {tr("Miembros")}</p>
+        <p className="text-sm text-text-2">
+          {tr("Un administrador puede cambiar la configuración: el agente, WhatsApp, la IA, la agenda y las plantillas. La marca, los demás canales y este equipo son solo del propietario.")}</p>
+        {aviso && (
+          <p role="status" className={`text-sm ${aviso.ok ? "text-success-text" : "text-destructive"}`}>
+            {aviso.texto}
+          </p>
+        )}
         {members.map((m) => (
           <div
             key={m.id}
-            className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3"
+            data-miembro={m.email}
+            className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3"
           >
             <ContactAvatar name={m.name} seed={m.id} size="sm" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{m.name}</p>
-              <p className="text-xs text-muted-foreground">{m.email}</p>
+              <p className="truncate text-xs text-muted-foreground">{m.email}</p>
             </div>
             <Badge variant={m.role === "owner" ? "default" : "secondary"}>
-              {m.role === "owner" ? tr("Propietario") : tr("Miembro")}
+              {tr(ROLES[m.role] ?? "Miembro")}
             </Badge>
+            {esPropietario && m.role !== "owner" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full sm:w-auto"
+                disabled={cambiando !== null}
+                onClick={() => void cambiarRol(m, m.role === "admin" ? "member" : "admin")}
+              >
+                {m.role === "admin" ? tr("Quitar administrador") : tr("Hacer administrador")}
+              </Button>
+            )}
           </div>
         ))}
       </div>

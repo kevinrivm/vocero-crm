@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const st = vi.hoisted(() => ({
-  auth: { status: "ok" as "ok" | 401 | 403, scopes: ["read"] as string[] },
+  auth: { status: "ok" as "ok" | 401 | 403, scopes: ["read"] as string[], rol: "owner" },
   limite: true,
   pedidas: [] as { ruta: string; method: string; url: URL; auth: string | null; body: unknown; params: unknown }[],
   respuesta: null as null | Response,
@@ -21,7 +21,11 @@ vi.mock("@/server/api-v1/handler", () => ({
   limitado: () => Response.json({ error: { code: "rate_limited" } }, { status: 429 }),
   autenticarLlave: async () =>
     st.auth.status === "ok"
-      ? { ctx: {}, llave: { id: "ak_1", scopes: st.auth.scopes } }
+      ? {
+          // Como el de verdad: lo que pide la llave, recortado al rol de hoy.
+          ctx: { capabilities: st.auth.scopes.filter((s) => s !== "send" && (s !== "configure" || st.auth.rol !== "member")) },
+          llave: { id: "ak_1", scopes: st.auth.scopes },
+        }
       : Response.json({ error: { code: st.auth.status === 401 ? "invalid_key" : "insufficient_scope" } }, { status: st.auth.status }),
 }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ allowed: st.limite, remaining: 1 }) }));
@@ -104,7 +108,7 @@ async function llamar(name: string, args: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
-  st.auth = { status: "ok", scopes: ["read"] };
+  st.auth = { status: "ok", scopes: ["read"], rol: "owner" };
   st.limite = true;
   st.pedidas = [];
   st.respuesta = null;
@@ -292,6 +296,15 @@ describe("configurar el agente por el MCP", () => {
     expect(ns.indexOf("save_ai_key")).toBeLessThan(ns.indexOf("search_contacts"));
   });
 
+  it("si a la persona le quitan el rol, su llave con configure deja de ver y de llamar esas herramientas", async () => {
+    st.auth.scopes = ["read", "operate", "configure"];
+    st.auth.rol = "member";
+    const ns = await nombres();
+    expect(ns).toContain("move_lead");
+    expect(ns).not.toContain("update_agent_config");
+    expect((await llamar("update_agent_config", { instructions: "x" })).result?.isError).toBe(true);
+    expect(st.pedidas).toHaveLength(0);
+  });
   it("sin configure, llamarla no llega a la API", async () => {
     st.auth.scopes = ["read", "operate"];
     const r = await llamar("update_agent_config", { instructions: "x" });

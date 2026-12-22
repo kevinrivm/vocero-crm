@@ -10,8 +10,8 @@ decidir rompe la suite.
 - App viva con la configuración estándar de `scripts/lib/cerebro-falso.mjs`
   (mocks y `AGENDA=on`) y `DATABASE_URL` en el entorno del guion.
 - Base limpia: la demostración solo se carga sobre una base vacía.
-- Entran tres personas: la dueña, un `admin` y un `member`. El rol `admin` se
-  pone en la base, porque Ajustes → Equipo solo da de alta miembros.
+- Entran tres personas: la dueña y dos miembros. A uno la dueña lo nombra
+  administrador en Ajustes → Equipo.
 
 ## Solo quien configura (propietario o administrador)
 
@@ -28,3 +28,18 @@ decidir rompe la suite.
 
 3. El miembro lee las mismas pantallas, sincroniza plantillas, da de alta un
    contacto y mueve un trato.
+
+## Nombrar y quitar administradores (solo el propietario)
+
+4. La dueña abre Ajustes → Equipo y pulsa «Hacer administrador».
+   ✅ La fila dice «Administrador» y esa persona ya configura sin volver a
+   iniciar sesión. El administrador y el miembro ven los roles, sin botones ni
+   el formulario de alta. Igual en portugués.
+5. Un administrador o un miembro intenta cambiar un rol → 403. La dueña intenta
+   dar el rol de propietario (422), cambiar el suyo (409) o el de alguien de
+   otra organización (404).
+   ✅ Nadie cambia de rol. Las rutas de Better Auth
+   (`/api/auth/organization/*`) responden 404 para todos.
+6. Desde el celular, la dueña pulsa «Quitar administrador».
+   ✅ Con la misma sesión, esa persona recibe 403 en todo lo que configuraba.
+   Su llave de API y su MCP dejan de configurar y siguen leyendo.
