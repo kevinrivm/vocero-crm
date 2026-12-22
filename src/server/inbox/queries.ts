@@ -4,6 +4,7 @@ import { scoped } from "@/lib/db/tenant";
 import { isWindowOpen, replyWindow, windowRemainingMs } from "@/server/inbox/window";
 import { capabilitiesFor, windowMsFor } from "@/server/channels/capabilities";
 import type { ConversationDto } from "@/lib/types";
+import { cancelarPorEvento } from "@/server/automatizaciones/programados";
 import { businessTimezone } from "@/server/analytics/period";
 import { finDePausa, type DuracionPausa } from "@/server/inbox/reactivacion";
 import { aFecha, esperaConVentana, esperaDesdeSql } from "@/server/inbox/esperando";
@@ -238,12 +239,16 @@ export async function updateConversation(
       : patch.pauseFor && patch.pauseFor !== "indefinida"
         ? finDePausa(patch.pauseFor, await businessTimezone(organizationId))
         : null;
+    // 085: la pausa a mano se distingue del traspaso; encima de ella no
+    // escribe ninguna automatización.
+    set.aiPausedByHandAt = patch.aiEnabled ? null : new Date();
   }
   if (patch.reactivate) {
     set.handoffAt = null;
     set.handoffReason = null;
     set.aiEnabled = patch.aiEnabled ?? true;
     set.aiPausedUntil = null;
+    set.aiPausedByHandAt = set.aiEnabled ? null : (set.aiPausedByHandAt ?? new Date());
   }
   if (patch.markRead) set.unreadCount = 0;
 
@@ -257,5 +262,10 @@ export async function updateConversation(
       )
     )
     .returning();
+  // 085: apagar la IA sin fecha es «déjenlo en paz»: lo programado se cancela ya,
+  // para que la Bandeja no anuncie un mensaje que no va a salir.
+  if (updated[0] && patch.aiEnabled === false && !updated[0].aiPausedUntil) {
+    await cancelarPorEvento(organizationId, conversationId, "pausa_manual");
+  }
   return updated[0] ?? null;
 }

@@ -89,6 +89,7 @@ services:
       CHANNELS: ${CHANNELS:-}
       AGENDA: ${AGENDA:-}
       ATRIBUCION: ${ATRIBUCION:-}
+      AUTOMATIZACIONES: ${AUTOMATIZACIONES:-}
       # El cerebro: el servicio `nea` de abajo, por la red interna.
       BRAIN_HEALTH_URL: http://nea:8000/health
       BRAIN_DISPATCH_URL: http://nea:8000/vocero/dispatch

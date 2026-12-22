@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { AutomatizacionesPanel } from "@/components/agent/automatizaciones-panel";
 import { BrainStatusCard } from "@/components/agent/brain-status-card";
 import { externalDown, type BrainStatusDto } from "@/lib/brain-status";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,7 @@ type KbEntry = {
   content: string | null;
 };
 
-export function AgentClient() {
+export function AgentClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const { t: tr } = useI18n();
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -224,6 +225,7 @@ export function AgentClient() {
         />
         <ProfileSection profile={profile} onSave={saveProfile} />
         <KbSection entries={entries} kbSize={kbSize} onChanged={() => void refetch()} />
+        <AutomatizacionesPanel puedeConfigurar={puedeConfigurar} />
       </div>
     </div>
   );

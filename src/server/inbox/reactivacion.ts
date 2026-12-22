@@ -194,6 +194,7 @@ export async function devolverALaIaSiToca(
           handoffAt: null,
           handoffReason: null,
           aiPausedUntil: null,
+          aiPausedByHandAt: null,
           updatedAt: now,
         })
         .where(scoped(c.organizationId, organizationId, eq(c.id, conversationId)));

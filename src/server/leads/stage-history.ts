@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import type { LossReason, StageChangeSource } from "@/lib/types";
+import { cancelarDelContacto as cancelarSeguimientos } from "@/server/automatizaciones/programados";
 import { reportStageChange } from "@/server/attribution/conversions";
 
 /**
@@ -146,6 +147,14 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
 
     return { ok: true as const, lead: leadRow, changed };
   });
+
+  // 085 — Un lead ganado o perdido ya no espera seguimiento. Fuera de la
+  // transacción y sin tumbar el movimiento: la revisión final lo repite.
+  if (result.ok && result.changed && (toStageKind === "won" || toStageKind === "lost")) {
+    await cancelarSeguimientos(input.organizationId, result.lead.contactId, "lead_cerrado").catch((err) =>
+      console.warn(`[automatizaciones] no se canceló lo programado: ${(err as Error).message}`)
+    );
+  }
 
   // 016 — Atribución: si esta instancia la tiene encendida, entrar a la etapa
   // que el negocio marcó como "lead calificado" o a una etapa ganada se le

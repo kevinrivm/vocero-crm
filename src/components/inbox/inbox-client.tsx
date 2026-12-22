@@ -24,6 +24,7 @@ import { useFijar } from "./use-fijar";
 import { PinHeaderButton } from "./pin-toggle";
 import { MessageThread } from "./message-thread";
 import { Composer } from "./composer";
+import { SeguimientoAviso } from "@/components/inbox/seguimiento-aviso";
 import {
   EVENTO_ABRIR_CONVERSACION,
   setConversacionAbierta,
@@ -248,7 +249,13 @@ export function InboxClient({
     if (match) select(match.id);
   }, [contactParam, conversations, select]);
 
+  // 085 — Sube con cada cambio de un seguimiento de la conversación abierta.
+  const [seguimientoRev, setSeguimientoRev] = useState(0);
+
   useEvents({
+    onFollowupUpdated: ({ conversationId }) => {
+      if (selectedIdRef.current === conversationId) setSeguimientoRev((v) => v + 1);
+    },
     // 050 — Se relee la lista: `puedeBorrar` depende de quién mira.
     onNoteNew: ({ conversationId }) => {
       if (selectedIdRef.current === conversationId) void refetchNotas(conversationId);
@@ -619,6 +626,7 @@ export function InboxClient({
                 </button>
               )}
             </header>
+            <SeguimientoAviso key={`seg-${selected.id}`} conversationId={selected.id} rev={seguimientoRev} />
             <Composer
               // 028: uno por conversación. Sin la llave, el borrador, el adjunto
               // elegido y el panel abierto pasaban a la siguiente conversación.

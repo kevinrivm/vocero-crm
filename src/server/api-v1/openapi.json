@@ -1582,6 +1582,345 @@
           }
         }
       }
+    },
+    "/automations/catalog": {
+      "get": {
+        "summary": "Catálogo de automatizaciones",
+        "description": "Permiso: read. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). Disparadores disponibles con sus parámetros, variables de plantilla, límites de la plataforma y la política del negocio (horario y topes).",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/automations": {
+      "get": {
+        "summary": "Listar automatizaciones",
+        "description": "Permiso: read. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). Cada una con `stats` (programados, enviados y descartados en 7 días) y `readiness`.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear una automatización",
+        "description": "Permiso: configure. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). Siempre apagada. Hoy solo el disparador `silencio` (422 `trigger_no_disponible` para los demás). 422 `template_vars_no_cuadran` si templateVars no trae una entrada por cada {{n}} de la plantilla.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "{ name, trigger, triggerParams, objective, instructions, timing, maxDaysAhead, templateId, templateVars, fallbackText, conTraspaso }. conTraspaso: { horasSinEquipo: 2–23 } o null; también escribe en una conversación traspasada cuando el equipo lleva esas horas sin escribir"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/automations/policy": {
+      "put": {
+        "summary": "Cambiar el horario y los topes de seguimientos",
+        "description": "Permiso: configure. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). { hoursStart, hoursEnd (HH:MM, hora del negocio), days (1 = lunes … 7 = domingo), maxPerDay, maxPerWeek, timezone (IANA; la zona del negocio, también la de la agenda y Resultados) }. Sin zona confirmada no se puede encender ni programar (409 `sin_zona_horaria`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Política parcial"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/automations/{id}": {
+      "get": {
+        "summary": "Ver una automatización",
+        "description": "Permiso: read. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Cambiar una automatización",
+        "description": "Permiso: configure. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). Cualquier campo menos enabled, trigger y origin. Solo si está apagada: encendida da 409 `esta_encendida`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Campos a cambiar (los de POST salvo trigger; incluye conTraspaso)"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Borrar una automatización",
+        "description": "Permiso: configure. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). 409 `es_de_fabrica` para la de seguimientos a mano.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/automations/{id}/preview": {
+      "post": {
+        "summary": "Vista previa sobre conversaciones reales",
+        "description": "Permiso: configure. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). { days, limit (≤ 50), confirmCost }. Sin confirmCost solo cuenta y estima los tokens; con true corre el juicio (gasta saldo del proveedor de IA del negocio) y devuelve ejemplos y motivos de descarte. No escribe nada.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "{ days, limit, confirmCost }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/automations/{id}/enable": {
+      "post": {
+        "summary": "Encender una automatización",
+        "description": "Permiso: send. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). Desde ahora la IA juzga las conversaciones y le escribe a clientes reales. 409 `sin_llave_ia` sin un proveedor de IA activo (Ajustes → IA).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/automations/{id}/pause": {
+      "post": {
+        "summary": "Apagar una automatización",
+        "description": "Permiso: configure. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). Lo programado se queda salvo { cancelScheduled: true }.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/followups": {
+      "get": {
+        "summary": "Listar seguimientos",
+        "description": "Permiso: read. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). Filtros status (coma), conversationId, automationId, from, to, limit (≤ 200). La respuesta trae `timezone`, la zona del negocio.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Programar un seguimiento suelto",
+        "description": "Permiso: send. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). { conversationId, dueAt (ISO) | day + time (hora del negocio), reason }. Pasa por las reglas fijas: 409 con el motivo si no puede.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "{ conversationId, dueAt | day + time, reason }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/followups/{id}/cancel": {
+      "post": {
+        "summary": "Cancelar un seguimiento",
+        "description": "Permiso: operate. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). 409 `ya_no_esta_programado`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/contacts/{id}/followup-opt-out": {
+      "put": {
+        "summary": "No escribirle a un contacto",
+        "description": "Permiso: operate. Existe solo con la variable de despliegue `AUTOMATIZACIONES=on` (sin ella, 404). { optOut: true } cancela lo que tenga programado.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "{ optOut }"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   }
 }

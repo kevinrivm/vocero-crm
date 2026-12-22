@@ -183,10 +183,14 @@ claude mcp add --transport http vocero https://tu-crm.example.com/api/v1/mcp --h
   `read_conversation`, `list_notes`, `add_note`, `list_pipeline_stages`,
   `move_lead`, `list_bookings`, `book_appointment`, `block_time`.
   `tools/list` solo enseña las que la credencial puede usar.
+- **Con `AUTOMATIZACIONES=on`** se suman las de
+  [seguimientos automáticos](automatizaciones.md) y la guía
+  `configurar_automatizaciones`. Encender una y programar un seguimiento le
+  escriben a clientes: no están en el MCP, solo en la API con `send`.
 - **Las guías** «configurar Vocero» y «probar el agente» se sirven como
   prompts (`configurar_vocero`, `probar_agente`) y las instrucciones del
   servidor le dicen al modelo que las siga. Una sola fuente
-  (`src/server/mcp/guia.ts`, `guia-probar.ts`); el plugin de Claude Code
+  (`src/server/mcp/guia.ts`, `guia-probar.ts`, `guia-automatizaciones.ts`); el plugin de Claude Code
   (`plugin/vocero/`) las trae como skills y una prueba exige que digan lo mismo.
 - **El MCP no le escribe al cliente**, ni con `send` («agent first»): mandar por
   máquina es `POST /conversations/{id}/messages` de la API.

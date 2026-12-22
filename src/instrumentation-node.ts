@@ -5,6 +5,7 @@ import { leerConfigDespacho } from "@/server/brains/config";
 import { iniciarWorker, tanda } from "@/server/dispatch/worker";
 import { iniciarRedDeSeguridad } from "@/server/dispatch/red-de-seguridad";
 import { cifrarSecretosEnClaro } from "@/server/zernio/secreto-guardado";
+import { startAutomatizacionesWorker } from "@/server/automatizaciones/motor";
 import { barrido, iniciarBarrido } from "@/server/webhooks/worker";
 
 /**
@@ -126,4 +127,12 @@ export function resumeDispatch(): void {
 export function resumeWebhooks(): void {
   iniciarBarrido();
   void barrido();
+}
+
+/**
+ * 085 — Las automatizaciones (juicios, programados y envíos). No arranca nada
+ * con la bandera `AUTOMATIZACIONES` apagada.
+ */
+export function resumeAutomatizaciones(): void {
+  startAutomatizacionesWorker();
 }

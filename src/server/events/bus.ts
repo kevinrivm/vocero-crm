@@ -61,6 +61,8 @@ export type SseEvent =
       data: { conversationId: string; messageId: string; reactions: unknown };
     }
   | { type: "note.deleted"; data: { conversationId: string; noteId: string } }
+  /** 085 — Se programó, salió o se canceló un seguimiento de esa conversación. */
+  | { type: "followup.updated"; data: { conversationId: string } }
   /** 015 — algo cambió en la agenda: la pantalla de Citas se refresca sola. */
   | { type: "booking.updated"; data: { bookingId: string } }
   | {

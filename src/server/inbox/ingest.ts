@@ -27,6 +27,7 @@ import { onLeadActivity } from "@/server/inbox/lead-activity";
 import { despachoActivo } from "@/server/brains/config";
 import { despacharAlCerebro } from "@/server/dispatch/encolar";
 import { pausarIaPorRespuestaManual } from "@/server/inbox/pausa-manual";
+import { cancelarPorEvento } from "@/server/automatizaciones/programados";
 import { devolverALaIaSiToca } from "@/server/inbox/reactivacion";
 import { registrarReaccionWhatsApp } from "@/server/inbox/reacciones";
 import { esReaccionable, type ReaccionDto } from "@/lib/reacciones";
@@ -639,6 +640,8 @@ export async function ingestInboundMessage(input: {
     .where(eq(schema.conversation.id, conversation.id));
 
   await onLeadActivity(organizationId, contact.id, waTimestamp);
+  // 085: el cliente escribió antes de la hora: lo programado se cancela.
+  await cancelarPorEvento(organizationId, conversation.id, "cliente_escribio");
 
   publish(organizationId, {
     type: "message.new",
