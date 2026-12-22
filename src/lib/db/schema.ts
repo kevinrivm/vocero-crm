@@ -108,6 +108,8 @@ export const invitation = pgTable("invitation", {
   inviterId: text("inviter_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
+  // better-auth 1.7 lo exige en el plugin organization (las filas viejas toman now()).
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 /* ============================================================
@@ -497,6 +499,13 @@ export const message = pgTable(
     editedAt: timestamp("edited_at"),
     /** 074 — El texto (o pie) con el que llegó, antes de la primera edición. */
     originalText: text("original_text"),
+    /**
+     * #196 — Hora (según Meta) en que quien lo mandó lo borró en WhatsApp;
+     * NULL = no se borró. El renglón se queda: la bandeja oculta el
+     * contenido, como WhatsApp, y el equipo puede abrir el original. Hoy solo
+     * lo manda WhatsApp en coexistencia (`type: "revoke"`).
+     */
+    deletedAt: timestamp("deleted_at"),
     waTimestamp: timestamp("wa_timestamp"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -1432,7 +1441,7 @@ export const webhookEvent = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     /** Quién lo procesa: el adaptador del canal y la fuente. */
     fuente: text("fuente", {
-      enum: ["whatsapp", "meta_instagram", "meta_messenger", "zernio"],
+      enum: ["whatsapp", "meta_instagram", "meta_instagram_firmado", "meta_messenger", "zernio"],
     }).notNull(),
     payload: jsonb("payload").notNull(),
     /** SHA-256 del cuerpo crudo: la misma entrega dos veces es una fila. */

@@ -1,10 +1,9 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { systemText } from "@/lib/i18n";
-
 import { useI18n } from "@/components/i18n-provider";
-
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -105,18 +104,22 @@ export function ConnectorCredentials({
     text: string;
   } | null>(null);
 
-  useEffect(() => {
+  // Otro conector: nada del anterior se hereda (se ajusta en el render: 084).
+  const [conectorVisto, setConectorVisto] = useState(connector);
+  if (connector !== conectorVisto) {
+    setConectorVisto(connector);
     setConnection(null);
     setValues({});
     setMessage(null);
-    void (async () => {
-      const res = await fetch(`/api/settings/${connector}`).catch(() => null);
-      if (!res?.ok) return;
-      const data = (await res.json()) as { connection: Connection | null };
-      setConnection(data.connection);
-      if (data.connection) setValues({ ...data.connection.fields });
-    })();
+  }
+  const cargar = useCallback(async () => {
+    const res = await fetch(`/api/settings/${connector}`).catch(() => null);
+    if (!res?.ok) return;
+    const data = (await res.json()) as { connection: Connection | null };
+    setConnection(data.connection);
+    if (data.connection) setValues({ ...data.connection.fields });
   }, [connector]);
+  useCargar(cargar);
 
   async function submit(mode: "test" | "save") {
     setBusy(true);

@@ -5,6 +5,7 @@ import { translator, type Translator } from "@/lib/i18n";
 import { useI18n } from "@/components/i18n-provider";
 
 import { useCallback, useEffect, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { CheckCircle2, Copy, RefreshCw } from "lucide-react";
 import { ChannelBadge } from "@/components/channel-badge";
@@ -78,7 +79,8 @@ export function ChannelsClient() {
 
   const [rows, setRows] = useState<Row[] | null>(null);
   const [canManage, setCanManage] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // Empieza cargando: la carga inicial no pinta un render de más para encenderlo.
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -104,15 +106,15 @@ export function ChannelsClient() {
     setCanManage(Boolean(data.canManage));
   }, []);
 
+  useCargar(refetch);
   useEffect(() => {
-    void refetch();
     // La URL para quien prefiera crear el webhook a mano en Zernio: cualquiera
     // de las tres sirve, porque el CRM reparte por red.
     void fetch("/api/settings/webhook")
       .then((r) => (r.ok ? r.json() : null))
       .then((w) => setWebhookUrl(w?.instagramUrl ?? w?.messengerUrl ?? w?.tiktokUrl ?? null))
       .catch(() => null);
-  }, [refetch]);
+  }, []);
 
   async function copy(text: string) {
     try {

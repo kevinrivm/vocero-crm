@@ -1,10 +1,9 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { plural, systemText } from "@/lib/i18n";
-
 import { useI18n } from "@/components/i18n-provider";
-
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -159,9 +158,11 @@ export function TemplatesClient() {
     [refetch, tr]
   );
 
-  useEffect(() => {
-    void refetch().then(() => sync({ silent: true }));
+  const cargarYSincronizar = useCallback(async () => {
+    await refetch();
+    await sync({ silent: true });
   }, [refetch, sync]);
+  useCargar(cargarYSincronizar);
 
   const empty = templates !== null && templates.length === 0;
 
@@ -260,9 +261,11 @@ function HowItWorks({ defaultOpen }: { defaultOpen: boolean }) {
 
   const [open, setOpen] = useState(defaultOpen);
   // Se abre sola la primera vez que la lista llega vacía.
-  useEffect(() => {
+  const [abiertaPorDefecto, setAbiertaPorDefecto] = useState(defaultOpen);
+  if (defaultOpen !== abiertaPorDefecto) {
+    setAbiertaPorDefecto(defaultOpen);
     if (defaultOpen) setOpen(true);
-  }, [defaultOpen]);
+  }
 
   const steps = [
     {

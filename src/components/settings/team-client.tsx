@@ -1,10 +1,9 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { systemText } from "@/lib/i18n";
-
 import { useI18n } from "@/components/i18n-provider";
-
-import { useCallback, useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -39,9 +38,7 @@ export function TeamClient() {
     setMembers(data.members);
   }, []);
 
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
+  useCargar(refetch);
 
   function generatePassword() {
     const alphabet =

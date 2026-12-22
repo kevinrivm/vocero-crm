@@ -54,7 +54,11 @@ export async function listConversations(
   // `message_org_conv_idx`. Sin ella Postgres recorre TODOS los mensajes por
   // cada conversación de la lista (segundos con unas decenas de miles).
   const previewSql = sql<string | null>`(
-    select coalesce(m.text, m.type)
+    select case
+      -- #196: lo borrado no se asoma en la lista, como en WhatsApp.
+      when m.deleted_at is not null then '🚫 Mensaje eliminado'
+      else coalesce(m.text, m.type)
+    end
     from message m
     where m.organization_id = ${schema.conversation.organizationId}
       and m.conversation_id = ${schema.conversation.id}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { systemText } from "@/lib/i18n";
 import { useI18n } from "@/components/i18n-provider";
 import Script from "next/script";
@@ -101,7 +102,9 @@ export function EmbeddedSignup({
   const activo = useRef<Pendiente | null>(null);
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hecho = useRef(onConnected);
-  hecho.current = onConnected;
+  useLayoutEffect(() => {
+    hecho.current = onConnected;
+  }, [onConnected]);
 
   const cargar = useCallback(async () => {
     const res = await fetch(API, { cache: "no-store" }).catch(() => null);
@@ -110,13 +113,13 @@ export function EmbeddedSignup({
     if (res.ok) setConfig((await res.json()) as Config);
   }, []);
 
+  useCargar(cargar);
   useEffect(() => {
-    void cargar();
     return () => {
       activo.current = null;
       if (reloj.current) clearTimeout(reloj.current);
     };
-  }, [cargar]);
+  }, []);
 
   // 081 — Si la app cambia con el SDK ya cargado, se vuelve a iniciar con el
   // App ID nuevo (el `onReady` del script solo corre la primera vez).

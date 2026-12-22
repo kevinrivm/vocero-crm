@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { apiError, parseBody } from "@/lib/api";
 import { LOCALES } from "@/lib/i18n/locale";
-import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { isValidHex, resolveAccentSet } from "@/lib/branding";
 import { CURRENCIES } from "@/lib/money";
 import { getBranding, saveBranding } from "@/server/branding";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ const putSchema = z.object({
   locale: z.enum(LOCALES).optional(),
 });
 
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withConfigAuth(async (session, req: Request) => {
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Solo el propietario puede cambiar la marca");
   }

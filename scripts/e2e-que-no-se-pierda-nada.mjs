@@ -42,11 +42,12 @@ const CAPTURAS = process.env.CAPTURAS_DIR || "";
 const EMAIL = process.env.E2E_EMAIL ?? "e2e@vocero.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "password-e2e-123";
 
-const RUN = Date.now().toString(36);
+const MARCA_TIEMPO = Date.now();
+const RUN = MARCA_TIEMPO.toString(36);
 const MARCA = `#${RUN}`;
 const LLAVE = "sk_llave-de-zernio-074";
 const SECRET = "secreto-del-webhook-de-zernio-074";
-const IG_ID = `1784${RUN}`;
+const IG_ID = `1784${MARCA_TIEMPO}`;
 const PAGE = `page-074-${RUN}`;
 const ZIG = `zig-${RUN}`;
 const ZFB = `zfb-${RUN}`;
@@ -354,6 +355,11 @@ const idsDe = async (canal) =>
 
 async function instagramMeta() {
   console.log("\n===== INSTAGRAM · META DIRECTO =====");
+  const otraCuenta = await api("/api/settings/instagram", {
+    method: "PUT",
+    body: { source: "meta", igUserId: "28978600000000000", token: `token-ig-${IG_ID}` },
+  });
+  ok("Instagram rechaza el ID de la app", otraCuenta.status === 422 && otraCuenta.json?.error?.code === "id_mismatch");
   const con = await api("/api/settings/instagram", {
     method: "PUT",
     body: { source: "meta", igUserId: IG_ID, token: `token-ig-${IG_ID}` },

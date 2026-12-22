@@ -1,10 +1,9 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { systemText } from "@/lib/i18n";
-
 import { useI18n } from "@/components/i18n-provider";
-
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Copy, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -96,9 +95,7 @@ export function InstagramClient() {
     setLoaded(true);
   }, []);
 
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
+  useCargar(refetch);
 
   async function saveMeta() {
     setSaving(true);
@@ -228,14 +225,23 @@ export function InstagramClient() {
             <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="ig-user-id">{tr("ID de la cuenta de Instagram")}</Label>
+                  <Label htmlFor="ig-user-id">{tr("ID de la cuenta profesional")}</Label>
                   <Input
                     id="ig-user-id"
                     value={igUserId}
                     onChange={(e) => setIgUserId(e.target.value)}
                     placeholder="17841400000000000"
                     autoComplete="off"
+                    inputMode="numeric"
+                    aria-describedby="ig-user-id-ayuda"
                   />
+                  <p id="ig-user-id-ayuda" className="text-xs text-text-2">
+                    {tr("Usa el campo {v0} de {v1}. Es el identificador que aparece en {v2} del webhook.", {
+                      v0: "user_id",
+                      v1: "/me?fields=user_id,username",
+                      v2: "entry.id",
+                    })}
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="ig-token">{tr("Token de acceso")}</Label>

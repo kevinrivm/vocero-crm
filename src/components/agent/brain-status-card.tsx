@@ -47,10 +47,11 @@ function renderTemplate(text: string, values: Record<string, React.ReactNode>) {
 
 export function BrainStatusCard({
   status,
-  now = Date.now(),
+  now,
 }: {
   status: BrainStatusDto;
-  now?: number;
+  /** Cuándo llegó `status`: los «hace N min» se cuentan desde ahí. */
+  now: number;
 }) {
   const { t: tr } = useI18n();
 
