@@ -2,6 +2,7 @@
 import { systemText } from "@/lib/i18n";
 
 import { useI18n } from "@/components/i18n-provider";
+import { SeguimientosContacto } from "@/components/inbox/seguimiento-aviso";
 
 import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
 import { useCallback, useState } from "react";
@@ -431,6 +432,12 @@ export function ContactPanel({
         {/* Ficha: lo que se SABE del lead. Va antes de Notas —lo que alguien
             OPINA— porque es lo que se consulta a mitad de una conversación. */}
         <FichaPanel ficha={ficha} onSave={saveFicha} />
+
+        <SeguimientosContacto
+          key={conversation.id}
+          contactId={conversation.contact.id}
+          conversationId={conversation.id}
+        />
 
         {/* Notas */}
         <section className={cn("p-4", onDeleteConversation && "border-b")}>

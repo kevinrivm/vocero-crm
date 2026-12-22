@@ -18,7 +18,9 @@ import { urlMetadatosRecurso } from "@/server/oauth/nucleo";
 import { CORS, origenInstancia } from "@/server/oauth/puerta";
 import { GUIA_CONFIGURAR } from "./guia";
 import { GUIA_PROBAR } from "./guia-probar";
-import { HERRAMIENTAS, herramientaPorNombre, permitidaPara, type Herramienta, type Llamada } from "./herramientas";
+import { automatizacionesEnabled } from "@/server/automatizaciones/flag";
+import { GUIA_AUTOMATIZACIONES } from "./guia-automatizaciones";
+import { herramientaPorNombre, herramientasDisponibles, permitidaPara, type Herramienta, type Llamada } from "./herramientas";
 
 /** De la más nueva a la más vieja; si el cliente pide otra, se le ofrece la primera. */
 export const VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
@@ -37,6 +39,12 @@ const INSTRUCCIONES =
   "No puedes escribirle al cliente: eso se hace desde la Bandeja. " +
   "Las horas de las citas van en UTC; la zona del negocio viene en list_bookings.";
 
+/** 085 — Se suma solo con la bandera `AUTOMATIZACIONES`. */
+const INSTRUCCIONES_AUTOMATIZACIONES =
+  " Este negocio tiene Automatizaciones (get_automation_catalog): la IA retoma sola las conversaciones que se enfriaron. " +
+  "Lee el prompt configurar_automatizaciones antes de crear una; encenderla lo hace el dueño en Agente → Automatizaciones, " +
+  "después de ver la vista previa.";
+
 /** Prompts del servidor: la guía de configuración, para cualquier cliente MCP. */
 const PROMPTS = [
   {
@@ -54,6 +62,16 @@ const PROMPTS = [
     texto: GUIA_PROBAR,
   },
 ];
+
+const PROMPT_AUTOMATIZACIONES = {
+  name: "configurar_automatizaciones",
+  title: "Configurar seguimientos automáticos",
+  description:
+    "Cómo armar con el dueño una automatización que retome las conversaciones que se enfriaron («te pago el viernes»): instrucciones, plantilla y vista previa sobre conversaciones reales.",
+  texto: GUIA_AUTOMATIZACIONES,
+};
+
+const prompts = () => (automatizacionesEnabled() ? [...PROMPTS, PROMPT_AUTOMATIZACIONES] : PROMPTS);
 
 type Id = string | number | null;
 type Mensaje = { jsonrpc?: unknown; id?: Id; method?: unknown; params?: unknown };
@@ -144,16 +162,16 @@ async function atender(req: Request, scopes: readonly string[], m: Mensaje) {
         protocolVersion: version,
         capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: SERVIDOR,
-        instructions: INSTRUCCIONES,
+        instructions: automatizacionesEnabled() ? INSTRUCCIONES + INSTRUCCIONES_AUTOMATIZACIONES : INSTRUCCIONES,
       });
     }
     case "ping":
       return resultado(id, {});
     case "prompts/list":
-      return resultado(id, { prompts: PROMPTS.map(({ texto: _texto, ...p }) => p) });
+      return resultado(id, { prompts: prompts().map(({ texto: _texto, ...p }) => p) });
     case "prompts/get": {
       const nombre = (m.params as { name?: unknown } | undefined)?.name;
-      const p = PROMPTS.find((x) => x.name === nombre);
+      const p = prompts().find((x) => x.name === nombre);
       if (!p) return fallo(id, -32602, `Prompt desconocido: ${String(nombre)}`);
       return resultado(id, {
         description: p.description,
@@ -161,7 +179,7 @@ async function atender(req: Request, scopes: readonly string[], m: Mensaje) {
       });
     }
     case "tools/list":
-      return resultado(id, { tools: HERRAMIENTAS.filter((t) => permitidaPara(t, scopes)).map(descripcionPublica) });
+      return resultado(id, { tools: herramientasDisponibles().filter((t) => permitidaPara(t, scopes)).map(descripcionPublica) });
     case "tools/call": {
       const r = await llamarHerramienta(req, scopes, m.params);
       return "error" in r ? fallo(id, r.error!.code, r.error!.message) : resultado(id, r.result);

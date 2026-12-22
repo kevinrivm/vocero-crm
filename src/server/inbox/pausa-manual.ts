@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { cancelarPorEvento } from "@/server/automatizaciones/programados";
 import { publish } from "@/server/events/bus";
 import { anotarSalidaDelEquipo } from "@/server/inbox/reactivacion";
 
@@ -27,6 +28,8 @@ export async function pausarIaPorRespuestaManual(
   // en pausa: es lo que decide cuándo puede volver (`reactivacion.ts`).
   const db = opciones.db ?? getDb();
   await anotarSalidaDelEquipo(organizationId, conversationId, at, db);
+  // 085: alguien del equipo contestó: lo programado ya no tiene sentido.
+  await cancelarPorEvento(organizationId, conversationId, "persona_contesto");
   const ahora = new Date();
   const paused = await db
     .update(schema.conversation)

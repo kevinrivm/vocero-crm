@@ -43,6 +43,9 @@ export const envSchema = z.object({
   // conversacion, no se le reporta nada a Meta y la superficie da 404.
   // Ej.: ATRIBUCION=on
   ATRIBUCION: z.string().optional(),
+  // 085: seguimientos automatizados. Apagada por defecto: sin ella no arranca
+  // el motor, no hay pantalla y sus rutas responden 404. Ej.: AUTOMATIZACIONES=on
+  AUTOMATIZACIONES: z.string().optional(),
   // 069: API publica v1 (/api/v1/*), su MCP y el OAuth para conectarlo desde
   // claude.ai o ChatGPT. Apagada por defecto: sin ella toda esa superficie y
   // Ajustes -> API responden 404. Ej.: API_V1=on

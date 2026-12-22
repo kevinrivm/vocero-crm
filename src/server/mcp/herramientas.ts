@@ -18,6 +18,8 @@ import * as notes from "@/app/api/v1/conversations/[id]/notes/route";
 import * as lead from "@/app/api/v1/leads/[id]/route";
 import * as me from "@/app/api/v1/me/route";
 import * as stages from "@/app/api/v1/pipeline/stages/route";
+import { automatizacionesEnabled } from "@/server/automatizaciones/flag";
+import { HERRAMIENTAS_AUTOMATIZACIONES } from "./automatizaciones";
 import { HERRAMIENTAS_CONFIGURACION } from "./configuracion";
 
 type Handler = (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
@@ -384,8 +386,13 @@ function recortarLista(
  */
 export const HERRAMIENTAS: Herramienta[] = [OPERATIVAS[0]!, ...HERRAMIENTAS_CONFIGURACION, ...OPERATIVAS.slice(1)];
 
+/** 085 — Las de Automatizaciones solo existen con su bandera encendida. */
+export function herramientasDisponibles(): Herramienta[] {
+  return automatizacionesEnabled() ? [...HERRAMIENTAS, ...HERRAMIENTAS_AUTOMATIZACIONES] : HERRAMIENTAS;
+}
+
 export function herramientaPorNombre(nombre: string) {
-  return HERRAMIENTAS.find((t) => t.name === nombre);
+  return herramientasDisponibles().find((t) => t.name === nombre);
 }
 
 /**

@@ -120,7 +120,7 @@ try{
  await pa.unroute("**/api/quick-replies");
  await pa.getByRole("button",{name:"Salvar",exact:true}).click();
  await pa.getByTestId("form-respuesta").waitFor({state:"hidden"});
- assert((await pa.locator("body").innerText()).includes("Guardar — conteúdo do cliente {nombre}"));
+ await pa.waitForFunction((t)=>document.body.innerText.includes(t),"Guardar — conteúdo do cliente {nombre}");
  await pa.keyboard.press("Control+k");
  await pa.getByRole("combobox",{name:"Buscar tela ou conversa",exact:true}).fill("Caixa de entrada");
  await pa.getByRole("option").filter({hasText:"Caixa de entrada"}).waitFor();
@@ -135,7 +135,7 @@ try{
  console.log("OK: 2.5 apariencia, contraste, respuestas rápidas, contenido intacto, atajos y sin internet");
  // Error visible sin hablar con Meta: credenciales vacías/incorrectas locales.
  await pa.goto("/settings/ai");
- assert((await pa.locator("body").innerText()).includes("Provedor de IA"));
+ await pa.waitForFunction((t)=>document.body.innerText.includes(t),"Provedor de IA");
  // La preferencia explícita cambia manteniendo URL y sesión.
  await pa.goto("/contacts?idioma=prueba");await select(pa,"es");
  assert.equal(new URL(pa.url()).search,"?idioma=prueba");

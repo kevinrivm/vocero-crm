@@ -35,7 +35,7 @@
 # `fly mpg list`). Los dos `attach` dejan DATABASE_URL como secreto de la app.
 #
 # Opcionales después: OPENROUTER_API_TOKEN, META_APP_SECRET y BOT_API_KEY con
-# `fly secrets set`; OPENROUTER_MODEL, AGENDA, CHANNELS y ATRIBUCION en [env].
+# `fly secrets set`; OPENROUTER_MODEL, AGENDA, CHANNELS, ATRIBUCION y AUTOMATIZACIONES en [env].
 #
 # - La máquina no se apaga sola (auto_stop_machines = "off"): el agente, el
 #   Laboratorio y el SSE corren dentro del proceso, y una máquina dormida los

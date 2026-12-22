@@ -41,6 +41,8 @@ export type EventHandlers = {
     contactId: string;
     contactDeleted: boolean;
   }) => void;
+  /** 085 — Cambió el seguimiento programado de una conversación. */
+  onFollowupUpdated?: (data: { conversationId: string }) => void;
   onLabRun?: (data: {
     runId: string;
     status: string;
@@ -118,6 +120,9 @@ export function useEvents(handlers: EventHandlers): void {
       );
       listen(es, "conversation.deleted", (d) =>
         actuales().onConversationDeleted?.(d as never)
+      );
+      listen(es, "followup.updated", (d) =>
+        actuales().onFollowupUpdated?.(d as never)
       );
       listen(es, "lab.run", (d) => actuales().onLabRun?.(d as never));
       listen(es, "booking.updated", (d) =>

@@ -145,7 +145,7 @@ export async function pauseConversations(
   if (contactIds.length === 0) return;
   await getDb()
     .update(schema.conversation)
-    .set({ aiEnabled: !paused, updatedAt: new Date() })
+    .set({ aiEnabled: !paused, ...(paused ? {} : { aiPausedByHandAt: null }), updatedAt: new Date() })
     .where(
       and(
         eq(schema.conversation.organizationId, organizationId),

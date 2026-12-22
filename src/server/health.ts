@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { APP_VERSION, resolveCommit } from "@/lib/version";
 import { parseAgendaFlag } from "@/server/agenda/flag";
 import { parseAtribucionFlag } from "@/server/attribution/flag";
+import { parseAutomatizacionesFlag } from "@/server/automatizaciones/flag";
 import { parseChannels } from "@/server/channels/enabled";
 import { mediaDirStatus } from "@/server/media-dir";
 import { conteoGlobal } from "@/server/webhooks/eventos";
@@ -49,6 +50,8 @@ export type HealthFeatures = {
   channels: Channel[];
   /** Atribución de anuncios y CAPI (016): bandera `ATRIBUCION`. */
   atribucion: boolean;
+  /** Seguimientos automáticos (085): bandera `AUTOMATIZACIONES`. */
+  automatizaciones: boolean;
   /** 037 — Dónde pidió quien instala guardar los adjuntos: bandera
    *  `MEDIA_STORE`. Si de verdad se puede escribir ahí lo dice `mediaWritable`. */
   media: "disco" | "bucket";
@@ -74,13 +77,14 @@ export type HealthResult =
   | { status: 503; body: HealthDown };
 
 /**
- * Las tres variables de despliegue que deciden qué existe en la instancia.
+ * Las variables de despliegue que deciden qué existe en la instancia.
  * El índice es para que `process.env` encaje sin cast (y el resto se ignora).
  */
 export type FlagEnv = {
   AGENDA?: string;
   CHANNELS?: string;
   ATRIBUCION?: string;
+  AUTOMATIZACIONES?: string;
   MEDIA_STORE?: string;
   [otra: string]: string | undefined;
 };
@@ -97,6 +101,7 @@ export function healthFeatures(env: FlagEnv = process.env): HealthFeatures {
     agenda: parseAgendaFlag(env.AGENDA),
     channels: CHANNEL_ORDER.filter((c) => channels.has(c)),
     atribucion: parseAtribucionFlag(env.ATRIBUCION),
+    automatizaciones: parseAutomatizacionesFlag(env.AUTOMATIZACIONES),
     media: env.MEDIA_STORE?.trim().toLowerCase() === "bucket" ? "bucket" : "disco",
   };
 }

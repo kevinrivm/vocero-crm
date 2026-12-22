@@ -216,6 +216,16 @@ su versión y su modo. Sin agente, te dice que Vocero funciona como bandeja
 manual (es un aviso, no un error). Con el agente conectado y el interruptor
 apagado, te avisa que nadie está contestando.
 
+### ⏰ Seguimientos automáticos (opcional, apagado por defecto)
+
+Enciéndelo con `AUTOMATIZACIONES=on` y la IA retoma sola las conversaciones que
+se enfriaron cuando vale la pena: el cliente dijo «te pago el viernes», y el
+viernes le escribe. Tú escribes en tus palabras cuándo sí y cuándo no, en Agente
+→ Automatizaciones, y con **Vista previa** ves qué habría hecho con tus
+conversaciones recientes antes de encenderla. Nunca le escribe a quien pidió que
+no, ni a un lead cerrado, ni fuera de tu horario, y se cancela sola si el cliente
+contesta antes. Guía: [`docs/automatizaciones.md`](docs/automatizaciones.md).
+
 ### 📅 Agenda con huecos reales (opcional, apagada por defecto)
 
 Enciéndela con `AGENDA=on` y el CRM sabe cuándo estás libre: defines tu horario
@@ -829,12 +839,12 @@ La versión que está corriendo se ve **abajo en la barra lateral** (`v1.1.0 ·
 ```bash
 curl -s https://crm.tudominio.com/api/health
 # {"ok":true,"version":"1.1.0","commit":"8e62d0b","commitVerified":true,
-#  "features":{"agenda":false,"channels":["whatsapp"],"atribucion":false},
+#  "features":{"agenda":false,"channels":["whatsapp"],"atribucion":false,"automatizaciones":false},
 #  "mediaWritable":true}
 ```
 
 `features` dice qué banderas de despliegue están encendidas en esta instancia
-(`AGENDA`, `CHANNELS`, `ATRIBUCION`): es la forma de confirmar que la variable
+(`AGENDA`, `CHANNELS`, `ATRIBUCION`, `AUTOMATIZACIONES`): es la forma de confirmar que la variable
 llegó al contenedor sin iniciar sesión. `mediaWritable` dice si `MEDIA_DIR`
 (el volumen `/data`) se puede escribir; con `false` el CRM sigue respondiendo
 `ok` (funciona sin adjuntos), pero el logo, el icono y los adjuntos no se van

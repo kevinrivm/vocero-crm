@@ -41,13 +41,16 @@ jobs:
           - name: default
             channels: ""
             agenda: ""
+            automatizaciones: ""
           - name: completo
             channels: "whatsapp,instagram,messenger,tiktok"
             agenda: "on"
+            automatizaciones: "on"
 
     env:
       CHANNELS: ${{ matrix.config.channels }}
       AGENDA: ${{ matrix.config.agenda }}
+      AUTOMATIZACIONES: ${{ matrix.config.automatizaciones }}
 
     steps:
       - uses: actions/checkout@v7
