@@ -5,6 +5,41 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## 2.16.0 — 2026-12-22
+
+La IA ya puede retomar sola a quien dejó de contestar: el cliente dice «te pago
+el viernes» y ese viernes le escribe. Viene apagado: quien no lo encienda no
+nota ningún cambio.
+
+**Para actualizar:** redespliega con la etiqueta `2.16.0`. La migración `0037`
+se aplica sola al arrancar y solo agrega tablas y columnas. Hay una variable
+nueva, opcional: `AUTOMATIZACIONES=on`.
+
+### Nuevo
+
+- **Seguimientos automáticos** (spec 085, #246), detrás de
+  `AUTOMATIZACIONES=on`. En Agente → Automatizaciones escribes con tus palabras
+  cuándo retomar a un cliente, lo pruebas con una vista previa sobre tus
+  conversaciones reales, sin escribirle a nadie, y lo enciendes. Si el cliente
+  contesta antes o alguien del equipo le escribe, no sale nada. Usa la llave de
+  Ajustes → IA y pide confirmar la zona horaria del negocio. Ver [la
+  guía](docs/automatizaciones.md).
+- **Programar uno a mano desde la Bandeja** y marcar a un contacto con «No
+  escribirle». El seguimiento programado se ve arriba del chat y se cancela ahí
+  mismo.
+- **Por el MCP**, Claude puede crear una automatización, probarla y apagarla,
+  pero no encenderla. Por la API v1, encenderla pide una llave con el permiso
+  de enviar. Una encendida no se cambia sin apagarla antes.
+
+### Lo que protege al cliente
+
+- Nunca escribe a quien pidió que no, a un lead ganado o perdido, a un contacto
+  archivado, fuera del horario que elijas ni más de una vez al día a la misma
+  persona.
+- Con la ventana de 24 horas cerrada solo sale una plantilla aprobada. Si no
+  hay, el seguimiento queda en «Necesitan atención».
+- Un envío que quedó en duda no se reintenta, para no escribir dos veces.
+
 ## 2.15.0 — 2026-12-21
 
 La interfaz ya habla portugués de Brasil, un programa puede escribirle primero
