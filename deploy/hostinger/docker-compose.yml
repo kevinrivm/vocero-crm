@@ -69,7 +69,7 @@ services:
         condition: service_completed_successfully
 
   app:
-    image: ghcr.io/kevinrivm/vocero-crm:2.17.0
+    image: ghcr.io/kevinrivm/vocero-crm:2.18.0
     restart: unless-stopped
     # Carga los secretos y le pasa la posta al entrypoint original de la
     # imagen (vocero-entrypoint.sh) con su CMD de siempre.
@@ -104,7 +104,7 @@ services:
   # El agente. Misma base, esquema `nea`; piensa por el CRM con la llave de
   # Ajustes → IA. Sin dominio público.
   nea:
-    image: ghcr.io/kevinrivm/nea-agent:2.0.2
+    image: ghcr.io/kevinrivm/nea-agent:2.1.0
     restart: unless-stopped
     entrypoint:
       - /bin/sh
