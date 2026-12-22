@@ -19,7 +19,7 @@
  */
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
-import { levantarCerebroFalso, urlDelDespacho } from "./lib/cerebro-falso.mjs";
+import { apagarAgente, encenderAgente, levantarCerebroFalso, urlDelDespacho } from "./lib/cerebro-falso.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const PN = "PN-RESP-1";
@@ -433,6 +433,15 @@ await probarInterruptor(desk, "IA en esta conversación");
 const cerebro = process.env.BRAIN_DISPATCH_URL
   ? await levantarCerebroFalso({ base: BASE, botKey: process.env.BOT_API_KEY ?? "", url: urlDelDespacho() })
   : null;
+if (cerebro) {
+  // El CRM recuerda unos segundos la salud del cerebro: se espera a que lo vea.
+  const api = async (ruta, o) => {
+    const r = await req.fetch(`${BASE}${ruta}`, { method: o.method, data: o.body, headers: { "content-type": "application/json" } });
+    return { res: { ok: r.ok(), status: r.status() }, json: await r.json().catch(() => null) };
+  };
+  ok("el agente se puede encender (cerebro falso sano)", (await encenderAgente(api)).res.ok);
+  await apagarAgente(api);
+}
 await desk.goto(`${BASE}/agent`, { waitUntil: "domcontentloaded" });
 await probarInterruptor(desk, "Agente encendido");
 await cerebro?.apagar();
