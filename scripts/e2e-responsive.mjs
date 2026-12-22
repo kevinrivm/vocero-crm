@@ -19,6 +19,7 @@
  */
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
+import { levantarCerebroFalso, urlDelDespacho } from "./lib/cerebro-falso.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const PN = "PN-RESP-1";
@@ -401,6 +402,9 @@ async function probarInterruptor(page, nombre) {
     return;
   }
   await sw.click();
+  // 076 — Apagar la IA de una conversación pregunta primero por cuánto tiempo.
+  const pausa = page.locator('[role="group"][aria-label="Pausar la IA"]');
+  if (await until(async () => pausa.isVisible(), 1500)) await pausa.getByRole("button").first().click();
   ok(
     `«${nombre}»: un clic lo cambia`,
     await until(async () => (await medirInterruptor(page, nombre))?.on === !inicial, 15000)
@@ -425,8 +429,13 @@ await desk.goto(`${BASE}/inbox`);
 await desk.getByText(NAME).first().click();
 await probarInterruptor(desk, "IA en esta conversación");
 
+// 036 — El agente solo se enciende con un cerebro sano al lado.
+const cerebro = process.env.BRAIN_DISPATCH_URL
+  ? await levantarCerebroFalso({ base: BASE, botKey: process.env.BOT_API_KEY ?? "", url: urlDelDespacho() })
+  : null;
 await desk.goto(`${BASE}/agent`, { waitUntil: "domcontentloaded" });
 await probarInterruptor(desk, "Agente encendido");
+await cerebro?.apagar();
 await desk.screenshot({ path: `${SHOTS}/desktop-agente.png` });
 
 console.log("\n== 8. Tema oscuro: el bicolor no desaparece (R8) ==");

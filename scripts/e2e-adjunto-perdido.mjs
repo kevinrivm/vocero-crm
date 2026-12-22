@@ -91,7 +91,12 @@ async function main() {
   ok("login", r.ok);
   r = await api("/api/settings/whatsapp", { method: "PUT", body: JSON.stringify({ wabaId: "WABA-ADJ", phoneNumberId: PN, token: "tok-adj" }) });
   ok("WhatsApp conectado (wa-mock)", r.ok);
-  const org = (await (await api("/api/auth/get-session")).json())?.session?.activeOrganizationId;
+  // La sesión del alta puede no traer la organización: se lee de la base.
+  const consulta = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
+  const [cuenta] = await consulta`select organization_id from meta_credentials where phone_number_id = ${PN}`;
+  await consulta.end();
+  const org = cuenta?.organization_id;
+  ok("la organización de la cuenta", Boolean(org));
 
   console.log("\n== Meta todavía lo tiene: se recupera ==");
   const nombre = `Cliente adjunto ${RUN}`;

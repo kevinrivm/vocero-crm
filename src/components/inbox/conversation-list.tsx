@@ -466,7 +466,7 @@ export function ConversationList({
         {nFiltros > 0 && (
           <div className="flex flex-wrap gap-1.5 pb-2.5">
             {stage !== "all" && (
-              <FiltroPuesto texto={`Etapa: ${stage}`} onQuitar={() => setStage("all")} />
+              <FiltroPuesto texto={tr("Etapa: {v0}", {v0: stage})} onQuitar={() => setStage("all")} />
             )}
             {soloPorVencer && (
               <FiltroPuesto texto={tr("Por vencer")} onQuitar={() => setSoloPorVencer(false)} />
@@ -656,7 +656,7 @@ function FiltroPuesto({ texto, onQuitar }: { texto: string; onQuitar: () => void
       <button
         type="button"
         onClick={onQuitar}
-        aria-label={tr("Quitar {v0}", {v0: texto})}
+        aria-label={tr("Quitar filtro {v0}", {v0: texto})}
         className="rounded-full p-0.5 hover:bg-brand-soft"
       >
         <X className="h-3 w-3" strokeWidth={2.2} />

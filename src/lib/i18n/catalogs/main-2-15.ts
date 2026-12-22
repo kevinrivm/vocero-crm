@@ -11,6 +11,10 @@ export const es = {
   "El token de Instagram no es válido o no tiene permiso de mensajes": "El token de Instagram no es válido o no tiene permiso de mensajes",
   "Instagram no devolvió el user_id de una sola cuenta profesional": "Instagram no devolvió el user_id de una sola cuenta profesional",
   "No se pudo contactar la plataforma; intenta de nuevo": "No se pudo contactar la plataforma; intenta de nuevo",
+  "Quitar filtro {v0}": "Quitar filtro {v0}",
+  "Etapa: {v0}": "Etapa: {v0}",
+  "No se pudo conectar con el servidor. Lo que ibas a mandar sigue aquí para reintentar.": "No se pudo conectar con el servidor. Lo que ibas a mandar sigue aquí para reintentar.",
+  "Pegar y arrastrar imágenes está disponible en WhatsApp; {v0} no admite adjuntos.": "Pegar y arrastrar imágenes está disponible en WhatsApp; {v0} no admite adjuntos.",
 } as const;
 
 export const ptBR: Record<keyof typeof es, string> = {
@@ -25,4 +29,8 @@ export const ptBR: Record<keyof typeof es, string> = {
   "El token de Instagram no es válido o no tiene permiso de mensajes": "O token do Instagram não é válido ou não tem permissão de mensagens",
   "Instagram no devolvió el user_id de una sola cuenta profesional": "O Instagram não retornou o user_id de uma única conta profissional",
   "No se pudo contactar la plataforma; intenta de nuevo": "Não foi possível contatar a plataforma; tente novamente",
+  "Quitar filtro {v0}": "Remover filtro {v0}",
+  "Etapa: {v0}": "Etapa: {v0}",
+  "No se pudo conectar con el servidor. Lo que ibas a mandar sigue aquí para reintentar.": "Não foi possível conectar ao servidor. O que você ia enviar continua aqui para tentar de novo.",
+  "Pegar y arrastrar imágenes está disponible en WhatsApp; {v0} no admite adjuntos.": "Colar e arrastar imagens está disponível no WhatsApp; {v0} não aceita anexos.",
 };
