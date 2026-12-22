@@ -228,7 +228,8 @@ async function procesar(fila: FilaDespacho): Promise<void> {
     const actual = await rafagaDe(
       fila.organizationId,
       fila.conversationId,
-      await mensajesAnotados(fila)
+      await mensajesAnotados(fila),
+      evento.conversation.channel
     );
     const pendientes = sinDespachar(
       evento.messages.map((m) => m.id),

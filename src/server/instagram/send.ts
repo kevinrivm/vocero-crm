@@ -13,6 +13,7 @@ const ZERNIO_BASE = process.env.ZERNIO_BASE_URL ?? "https://zernio.com/api/v1";
 const IG_GRAPH_BASE =
   process.env.IG_GRAPH_BASE_URL ?? "https://graph.instagram.com";
 const IG_GRAPH_VERSION = process.env.META_GRAPH_API_VERSION ?? "v25.0";
+const META_SEND_TIMEOUT_MS = 10_000;
 
 /** Instagram corta el texto en 1000 BYTES (no caracteres): con acentos y
  * emojis el margen real es menor de lo que aparenta. */
@@ -107,6 +108,8 @@ async function sendViaMeta(input: {
     `${IG_GRAPH_BASE}/${IG_GRAPH_VERSION}/${credentials.igUserId}/messages`,
     {
       method: "POST",
+      signal: AbortSignal.timeout(META_SEND_TIMEOUT_MS),
+      redirect: "error",
       headers: {
         Authorization: `Bearer ${credentials.token}`,
         "Content-Type": "application/json",
@@ -115,8 +118,11 @@ async function sendViaMeta(input: {
     }
   );
 
-  const id = (res as { message_id?: string }).message_id ?? `ig_${Date.now()}`;
-  return { platformMessageId: String(id) };
+  const id = (res as { message_id?: string } | null)?.message_id;
+  if (typeof id !== "string" || !id) {
+    throw new MetaApiError("Instagram no devolvió el ID del envío", { status: 0 });
+  }
+  return { platformMessageId: id };
 }
 
 /**
@@ -129,8 +135,10 @@ async function fetchJson(
   init: RequestInit
 ): Promise<unknown> {
   let res: Response;
+  let text: string;
   try {
     res = await fetch(url, init);
+    text = await res.text();
   } catch (cause) {
     throw new MetaApiError("No se pudo contactar la API de Instagram", {
       status: 0,
@@ -138,7 +146,6 @@ async function fetchJson(
     });
   }
 
-  const text = await res.text();
   let json: unknown = null;
   try {
     json = text ? JSON.parse(text) : null;

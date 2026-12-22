@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { scoped } from "@/lib/db/tenant";
 import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/client";
 import { destinatarioMeta, type Destinatario } from "@/lib/meta/destinatario";
 import { publish } from "@/server/events/bus";
@@ -18,6 +19,7 @@ import {
   type InstagramCredentials,
 } from "@/server/instagram/credentials";
 import { sendInstagramText } from "@/server/instagram/send";
+import { bloquearConversacionInstagram } from "@/server/instagram/conversation-lock";
 import { FB_PREFIX } from "@/server/inbox/identity";
 import {
   getMessengerCredentialsByOrg,
@@ -89,6 +91,8 @@ export class SendError extends Error {
 }
 
 type SendResult = { messageId: string };
+
+export class IaPausadaEnEnvio extends Error {}
 
 type SendTarget = {
   conversation: typeof schema.conversation.$inferSelect;
@@ -403,7 +407,7 @@ async function resolverMensajeCitado(
   return row;
 }
 
-async function persistOutbound(input: {
+type Salida = {
   organizationId: string;
   conversationId: string;
   waMessageId: string | null;
@@ -424,8 +428,9 @@ async function persistOutbound(input: {
   media?: typeof schema.mediaAsset.$inferSelect | null;
   /** 039: el mensaje citado, ya validado por `resolverMensajeCitado`. */
   cita?: CitaEncontrada | null;
-}): Promise<string> {
-  const db = getDb();
+};
+
+async function guardarSalida(input: Salida, db: Pick<ReturnType<typeof getDb>, "insert" | "update">) {
   const inserted = await db
     .insert(schema.message)
     .values({
@@ -449,8 +454,11 @@ async function persistOutbound(input: {
   await db
     .update(schema.conversation)
     .set({ lastMessageAt: new Date(), updatedAt: new Date() })
-    .where(eq(schema.conversation.id, input.conversationId));
+    .where(scoped(schema.conversation.organizationId, input.organizationId, eq(schema.conversation.id, input.conversationId)));
+  return message;
+}
 
+function publicarSalida(input: Omit<Salida, "waMessageId">, message: typeof schema.message.$inferSelect) {
   publish(input.organizationId, {
     type: "message.new",
     data: {
@@ -458,7 +466,11 @@ async function persistOutbound(input: {
       message: serializeMessage(message, input.media ?? null, input.cita ?? null),
     },
   });
+}
 
+async function persistOutbound(input: Salida): Promise<string> {
+  const message = await guardarSalida(input, getDb());
+  publicarSalida(input, message);
   return message.id;
 }
 
@@ -497,6 +509,38 @@ export async function sendText(input: {
 
   // `let`: si Meta rechaza la cita (068), el mensaje sale y se guarda sin ella.
   let cita = await resolverMensajeCitado(target, input.replyToMessageId);
+
+  const salida = {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    type: "text",
+    text,
+    status: capabilitiesFor(canal).deliveryReceipts ? "pending" : "sent",
+    aiGenerated: input.aiGenerated,
+    origin: input.aiGenerated ? "ai" : "operator",
+  } satisfies Omit<Salida, "waMessageId">;
+
+  if (target.instagram?.source === "meta") {
+    const message = await getDb().transaction(async (tx) => {
+      const conversation = await bloquearConversacionInstagram(tx, input.organizationId, input.conversationId);
+      if (!conversation) throw new SendError("meta_error", "Conversación no encontrada");
+      if (input.aiGenerated && (!conversation.aiEnabled || conversation.handoffAt)) {
+        throw new IaPausadaEnEnvio("La IA está en pausa en esta conversación");
+      }
+      const humanAgentTag = assertReplyWindow(conversation, input.aiGenerated ?? false);
+      // El eco se procesa con este mismo bloqueo. Graph tiene un timeout
+      // acotado y debe devolver el MID antes de publicar el envío local.
+      const waMessageId = await callInstagramSend({ ...target, humanAgentTag }, text);
+      return guardarSalida({ ...salida, waMessageId }, tx);
+    }).catch(async (err: unknown) => {
+      if (err instanceof SendError && err.code === "reconnect_required") {
+        await markInstagramReconnectRequired(input.organizationId);
+      }
+      throw err;
+    });
+    publicarSalida(salida, message);
+    return { messageId: message.id };
+  }
 
   const enviarPorWhatsapp = (conLaCita: boolean) =>
     callGraphSend(
@@ -541,19 +585,8 @@ export async function sendText(input: {
         : await enviarPorWhatsappConRespaldo();
 
   const messageId = await persistOutbound({
-    organizationId: input.organizationId,
-    conversationId: input.conversationId,
+    ...salida,
     waMessageId,
-    type: "text",
-    text,
-    // Un canal sin acuses de entrega confirma al aceptar; uno con acuses
-    // avanza despues por webhook. Sin esta distincion el mensaje se queda
-    // con el reloj puesto para siempre.
-    status: capabilitiesFor(target.conversation.channel).deliveryReceipts
-      ? "pending"
-      : "sent",
-    aiGenerated: input.aiGenerated,
-    origin: input.aiGenerated ? "ai" : "operator",
     cita,
   });
 
@@ -856,7 +889,7 @@ async function callInstagramSend(
   } catch (err) {
     if (err instanceof MetaApiError) {
       if (err.isAuthError) {
-        await markInstagramReconnectRequired(creds.organizationId);
+        if (creds.source !== "meta") await markInstagramReconnectRequired(creds.organizationId);
         throw new SendError(
           "reconnect_required",
           "El token de Instagram expiró o fue revocado: reconecta la cuenta"
