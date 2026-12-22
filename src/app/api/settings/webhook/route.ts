@@ -1,10 +1,11 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
 import { getEnv } from "@/lib/env";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { registerWebhookForNumber } from "@/server/whatsapp/connect";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import { webhookUrl, webhookVerifyToken } from "@/server/whatsapp/webhook-url";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,10 @@ export const dynamic = "force-dynamic";
  * viajan las tres URLs y la pantalla de cada canal enseña la suya. Las de un
  * canal apagado van en null: no existen en esta instancia (ADR-001).
  */
-export const GET = withAuth(async () => {
+// fork: F1-03 — la URL lleva el segmento secreto y el verify token permite
+// firmar como Meta cuando no hay META_APP_SECRET: solo quien configura los ve.
+// Las pantallas ya toleran el 403 (`r.ok ? r.json() : null`).
+export const GET = withConfigAuth(async () => {
   const env = getEnv();
   const url = webhookUrl("wa");
   return Response.json({
@@ -45,7 +49,7 @@ export const GET = withAuth(async () => {
  * del número queda apuntando aquí. Quien recibía por el override deja de
  * recibir: solo quien administra.
  */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withConfigAuth(async (session, req: Request) => {
   let recuperar = false;
   try {
     const cuerpo = (await req.json()) as { recuperar?: unknown } | null;

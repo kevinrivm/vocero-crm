@@ -18,6 +18,7 @@ import {
   webhookUrl,
   webhookVerifyToken,
 } from "@/server/whatsapp/webhook-url";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ export const GET = withAuth(async (session) => {
       displayPhoneNumber: creds.displayPhoneNumber,
       verifiedName: creds.verifiedName,
       status: creds.status,
+      /** 082 — Convive con la app WhatsApp Business del teléfono. */
+      coexistencia: creds.coexistence,
       tokenLast4: tokenLast4(creds.token),
     },
   });
@@ -57,7 +60,7 @@ const putSchema = z.object({
  * guardada y es válida: se avisa en `webhook` y la tarjeta del webhook ofrece
  * reintentar (o pegar la URL a mano, que sigue a la vista).
  */
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withConfigAuth(async (session, req: Request) => {
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
 
@@ -124,7 +127,7 @@ async function resolverCuentaDeMensajes(
  * borra la bandeja: las conversaciones son de la organización, no de la
  * conexión. Idempotente: sin conexión responde 200 igual.
  */
-export const DELETE = withAuth(async (session) => {
+export const DELETE = withConfigAuth(async (session) => {
   const creds = await getCredentialsByOrg(session.organizationId);
   if (creds) {
     await unregisterWebhookForNumber({

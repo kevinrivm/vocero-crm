@@ -1,4 +1,4 @@
-import { eq, or } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
@@ -15,6 +15,8 @@ export type Credentials = {
   displayPhoneNumber: string | null;
   verifiedName: string | null;
   status: "connected" | "reconnect_required";
+  /** 082 — El número vive también en la app WhatsApp Business (coexistencia). */
+  coexistence: boolean;
   token: string;
 };
 
@@ -30,6 +32,7 @@ function toCredentials(row: Row): Credentials {
     displayPhoneNumber: row.displayPhoneNumber,
     verifiedName: row.verifiedName,
     status: row.status,
+    coexistence: row.coexistence,
     token: decryptSecret({
       cipher: row.tokenCipher,
       iv: row.tokenIv,
@@ -82,6 +85,28 @@ export async function getCredentialsByWabaId(
   return rows[0] ? toCredentials(rows[0]) : null;
 }
 
+/**
+ * 082 — Las conexiones de una Cuenta de WhatsApp, sin descifrar el token
+ * (los avisos de `account_update` solo necesitan saber a quién pausar).
+ */
+export async function conexionesDeWaba(wabaId: string): Promise<
+  {
+    organizationId: string;
+    displayPhoneNumber: string | null;
+    coexistence: boolean;
+  }[]
+> {
+  const db = getDb();
+  return db
+    .select({
+      organizationId: schema.metaCredentials.organizationId,
+      displayPhoneNumber: schema.metaCredentials.displayPhoneNumber,
+      coexistence: schema.metaCredentials.coexistence,
+    })
+    .from(schema.metaCredentials)
+    .where(eq(schema.metaCredentials.wabaId, wabaId));
+}
+
 export async function getCredentialsByOrg(
   organizationId: string
 ): Promise<Credentials | null> {
@@ -103,9 +128,19 @@ export async function saveCredentials(input: {
   token: string;
   displayPhoneNumber?: string | null;
   verifiedName?: string | null;
+  /**
+   * 082 — Coexistencia. El alta embebida la manda siempre (true o false).
+   * `undefined` (guardar a mano): se conserva solo si es el mismo número,
+   * porque renovar el token no cambia dónde vive; otro número la apaga.
+   */
+  coexistence?: boolean;
 }): Promise<void> {
   const db = getDb();
   const enc = encryptSecret(input.token);
+  const t = schema.metaCredentials;
+  const coexistence =
+    input.coexistence ??
+    sql<boolean>`(${t.phoneNumberId} = ${input.phoneNumberId} and ${t.coexistence})`;
   await db
     .insert(schema.metaCredentials)
     .values({
@@ -120,6 +155,7 @@ export async function saveCredentials(input: {
       tokenIv: enc.iv,
       tokenTag: enc.tag,
       status: "connected",
+      coexistence: input.coexistence ?? false,
     })
     .onConflictDoUpdate({
       target: [schema.metaCredentials.organizationId],
@@ -135,6 +171,7 @@ export async function saveCredentials(input: {
         tokenIv: enc.iv,
         tokenTag: enc.tag,
         status: "connected",
+        coexistence,
         updatedAt: new Date(),
       },
     });

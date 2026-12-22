@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, Hourglass, X } from "lucide-react";
@@ -65,8 +65,10 @@ export function AvisoEsperando({
   const router = useRouter();
   const esperas = useEsperas();
   const [ajuste, setAjuste] = useState<AvisoEsperandoDto>(inicial);
-  const sonidoRef = useRef(inicial.sonido);
-  sonidoRef.current = ajuste.sonido;
+  // El sonido se lee al avisar: cambiarlo no vuelve a correr el efecto del aviso.
+  const sonarSiToca = useEffectEvent(() => {
+    if (ajuste.sonido) reproducirAvisoEspera();
+  });
   const modo = ajuste.modo;
   const [aviso, setAviso] = useState<Espera[] | null>(null);
   useCambiosDeAjuste((a) => {
@@ -87,7 +89,7 @@ export function AvisoEsperando({
     for (const e of nuevas) avisadas.current.set(claveDeEspera(e), ahora);
     guardarAvisadas(userId, avisadas.current);
     setAviso(nuevas);
-    if (sonidoRef.current) reproducirAvisoEspera();
+    sonarSiToca();
     // Con la pestaña de fondo y permiso dado, también un aviso del sistema.
     if (document.visibilityState !== "visible" && permisoAvisos() === "granted") {
       void mostrarAvisoSistema({
@@ -102,9 +104,7 @@ export function AvisoEsperando({
 
   // Si ya nadie de los del aviso espera (alguien contestó), se va solo.
   const vigentes = aviso && esperas ? aviso.filter((p) => esperas.some((e) => e.id === p.id)) : null;
-  useEffect(() => {
-    if (aviso && vigentes && vigentes.length === 0) setAviso(null);
-  }, [aviso, vigentes]);
+  if (aviso && vigentes && vigentes.length === 0) setAviso(null);
 
   const sonido = ajuste.sonido;
   const botonSonido = (

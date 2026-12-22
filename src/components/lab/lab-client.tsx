@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -90,13 +91,12 @@ export function LabClient() {
     setDetail((await res.json()) as { run: Run; cases: Case[] });
   }, []);
 
-  useEffect(() => {
-    void refetchRuns();
-  }, [refetchRuns]);
+  useCargar(refetchRuns);
 
-  useEffect(() => {
-    if (selectedRunId) void refetchDetail(selectedRunId);
+  const cargarDetalle = useCallback(async () => {
+    if (selectedRunId) await refetchDetail(selectedRunId);
   }, [selectedRunId, refetchDetail]);
+  useCargar(cargarDetalle);
 
   useEvents({
     onLabRun: (data) => {
@@ -388,7 +388,7 @@ function Report({
             {cases.some((c) => c.status === "agent_failed") && (
               <p className="mt-3 text-xs text-warning-text">
                 {cases.filter((c) => c.status === "agent_failed").length} caso(s) sin
-                respuesta del agente; excluidos del score.
+                respuesta del agente; cuentan como cero en el score.
               </p>
             )}
           </CardContent>
