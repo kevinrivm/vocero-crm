@@ -266,7 +266,7 @@ function parseJsonObject(text: string | null): Record<string, unknown> | null {
 
 type Identity = Pick<
   BrainHealthDto,
-  "version" | "commit" | "commitVerified" | "mode" | "relay"
+  "version" | "commit" | "commitVerified" | "mode" | "sectors" | "relay"
 >;
 
 function parseIdentity(body: Record<string, unknown>): Identity {
@@ -281,6 +281,10 @@ function parseIdentity(body: Record<string, unknown>): Identity {
   }
   const mode = parseMode(body.mode);
   if (mode) out.mode = mode;
+  if (Array.isArray(body.sectors)) {
+    // 067 — Claves cortas y pocas: lo escribe otro servicio.
+    out.sectors = body.sectors.map((s) => shortText(s, 40)).filter((s) => s !== undefined).slice(0, 50);
+  }
   const relay = parseRelay(body.relay);
   if (relay) out.relay = relay;
   return out;

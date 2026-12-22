@@ -109,7 +109,18 @@ export const es = {
   "con error": "con error",
   "respondió con una redirección (no se sigue)": "respondió con una redirección (no se sigue)",
   "respondió, pero no con su estado": "respondió, pero no con su estado",
-  "no acepta la conexión": "no acepta la conexión"
+  "no acepta la conexión": "no acepta la conexión",
+  "Sector del negocio": "Sector del negocio",
+  "Sector": "Sector",
+  "A qué se dedica el negocio. Algunos sectores traen reglas de cuidado que el agente sigue siempre, digan lo que digan sus instrucciones.": "A qué se dedica el negocio. Algunos sectores traen reglas de cuidado que el agente sigue siempre, digan lo que digan sus instrucciones.",
+  "General": "General",
+  "Negocios sin reglas de cumplimiento especiales.": "Negocios sin reglas de cumplimiento especiales.",
+  "Sin reglas de sector: el agente se comporta como siempre.": "Sin reglas de sector: el agente se comporta como siempre.",
+  "Salud y estética": "Salud y estética",
+  "Clínicas, estética, odontología, bienestar.": "Clínicas, estética, odontología, bienestar.",
+  "El agente no diagnostica, no promete resultados ni evalúa fotos del caso: ofrece la valoración presencial y escala a una persona las dudas clínicas.": "El agente no diagnostica, no promete resultados ni evalúa fotos del caso: ofrece la valoración presencial y escala a una persona las dudas clínicas.",
+  "Tu agente conectado no confirma que conozca este sector: puede que no siga estas reglas. Si usas Nea, actualízala.": "Tu agente conectado no confirma que conozca este sector: puede que no siga estas reglas. Si usas Nea, actualízala.",
+  "No se pudo guardar el sector. Inténtalo de nuevo.": "No se pudo guardar el sector. Inténtalo de nuevo.",
 } as const;
 export const ptBR: Record<keyof typeof es, string> = {
   "Calificador": "Qualificação comercial",
@@ -221,5 +232,16 @@ export const ptBR: Record<keyof typeof es, string> = {
   "con error": "com erro",
   "respondió con una redirección (no se sigue)": "respondeu com um redirecionamento (não seguido)",
   "respondió, pero no con su estado": "respondeu, mas sem informar seu estado",
-  "no acepta la conexión": "não aceita a conexão"
+  "no acepta la conexión": "não aceita a conexão",
+  "Sector del negocio": "Setor da empresa",
+  "Sector": "Setor",
+  "A qué se dedica el negocio. Algunos sectores traen reglas de cuidado que el agente sigue siempre, digan lo que digan sus instrucciones.": "Ao que a empresa se dedica. Alguns setores trazem regras de cuidado que o agente sempre segue, independentemente do que digam suas instruções.",
+  "General": "Geral",
+  "Negocios sin reglas de cumplimiento especiales.": "Empresas sem regras de conformidade especiais.",
+  "Sin reglas de sector: el agente se comporta como siempre.": "Sem regras de setor: o agente se comporta como sempre.",
+  "Salud y estética": "Saúde e estética",
+  "Clínicas, estética, odontología, bienestar.": "Clínicas, estética, odontologia, bem-estar.",
+  "El agente no diagnostica, no promete resultados ni evalúa fotos del caso: ofrece la valoración presencial y escala a una persona las dudas clínicas.": "O agente não diagnostica, não promete resultados nem avalia fotos do caso: oferece a avaliação presencial e transfere as dúvidas clínicas para uma pessoa.",
+  "Tu agente conectado no confirma que conozca este sector: puede que no siga estas reglas. Si usas Nea, actualízala.": "Seu agente conectado não confirma que conhece este setor: talvez não siga estas regras. Se você usa a Nea, atualize-a.",
+  "No se pudo guardar el sector. Inténtalo de nuevo.": "Não foi possível salvar o setor. Tente novamente.",
 };

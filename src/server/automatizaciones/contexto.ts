@@ -77,6 +77,7 @@ export async function cargarNegocio(organizationId: string): Promise<Negocio> {
       tone: p?.tone ?? null,
       instructions: p?.instructions ?? null,
       escalationRules: p?.escalationRules ?? null,
+      sector: p?.sector ?? null,
     },
   };
 }

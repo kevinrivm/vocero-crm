@@ -383,7 +383,7 @@ describe("configurar el agente por el MCP", () => {
     const existentes = new Set(HERRAMIENTAS.map((t) => t.name));
     // Lo que va entre comillas invertidas y no es herramienta: códigos de
     // error, tipos de acción de la simulación y los nombres de los prompts.
-    const noSonHerramientas = new Set(["configurar_vocero", "probar_agente", "sin_cerebro"]);
+    const noSonHerramientas = new Set(["configurar_vocero", "probar_agente", "sin_cerebro", "estetica_salud"]);
     for (const guia of [GUIA_CONFIGURAR, GUIA_PROBAR]) {
       const nombradas = [...guia.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((m) => m[1]!);
       expect(nombradas.filter((n) => !existentes.has(n) && !noSonHerramientas.has(n))).toEqual([]);

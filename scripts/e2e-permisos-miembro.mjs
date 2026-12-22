@@ -212,6 +212,7 @@ try {
   /** Las escrituras de configuración, sobre los objetos que se le pasen. */
   const escrituras = (kbId, etapaId, sufijo) => [
     ["comportamiento del agente", "/api/agent/profile", "PUT", { instructions: `De ${sufijo}` }, 200],
+    ["sector del negocio", "/api/agent/profile", "PUT", { sector: "general" }, 200],
     ["encender el agente", "/api/agent/profile", "PUT", { enabled: true }, 200],
     ["apagar el agente", "/api/agent/profile", "PUT", { enabled: false }, 200],
     ["crear conocimiento", "/api/kb", "POST", { kind: "block", content: `De ${sufijo}` }, 201],
@@ -277,6 +278,7 @@ try {
     v.borrarConocimiento = await page.locator("main li button svg.lucide-trash-2, li button svg.lucide-trash2").count().then((n) => n > 0);
     v.cargarRol = await hay("button", pt ? /Carregar/ : /Cargar el rol/);
     v.instruccionesEditables = await page.locator("#agent-instructions").isEnabled();
+    v.sectorEditable = await page.locator("#agent-sector").isEnabled();
     v.interruptores = await page.getByRole("switch").evaluateAll((els) => els.some((e) => !e.disabled));
     v.avisoAgente = await page.locator("[data-solo-lectura]").count().then((n) => n > 0);
     await ver("/pipeline", `Etapa ${RUN}`);
@@ -312,6 +314,7 @@ try {
     borrarConocimiento: "borrar conocimiento",
     cargarRol: "cargar un rol",
     instruccionesEditables: "editar las instrucciones",
+    sectorEditable: "cambiar el sector del negocio",
     interruptores: "los interruptores del agente",
     gestionarEtapas: "gestionar etapas",
     importar: "importar contactos",

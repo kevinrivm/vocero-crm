@@ -5,6 +5,23 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## Sin publicar
+
+### Nuevo
+
+- **Sector del negocio en la pantalla Agente** (spec 067, #195, de
+  @nicoloaiza). Con «Salud y estética», el agente no diagnostica, no promete
+  resultados ni juzga fotos del caso: ofrece la valoración presencial y pasa a
+  una persona las dudas clínicas. Esas reglas pesan más que las instrucciones y
+  el conocimiento. También valen para los seguimientos automáticos.
+- **Necesita una Nea que conozca el sector.** Con una anterior, la pantalla
+  avisa que tu agente puede no seguir esas reglas.
+- Se elige también por la API y el MCP (`sector`). Solo lo cambian el
+  propietario y los administradores.
+
+Quien no elija un sector queda en General y no nota ningún cambio. Migración
+`0038`, que solo agrega una columna.
+
 ## 2.17.0 — 2026-12-22
 
 Configurar el CRM ya es solo del propietario y de los administradores, y el

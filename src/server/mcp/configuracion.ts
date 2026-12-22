@@ -30,6 +30,7 @@ import * as quickReply from "@/app/api/v1/quick-replies/[id]/route";
 import * as brain from "@/app/api/v1/brain/route";
 import * as ai from "@/app/api/v1/ai/route";
 import { CLAVES_HERRAMIENTA, ROLES } from "@/lib/agent-roles";
+import { CLAVES_SECTOR, SECTORES } from "@/lib/agent-sectores";
 import type { Herramienta, Llamada } from "./herramientas";
 
 type Args = Record<string, unknown>;
@@ -79,7 +80,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
     name: "get_agent_config",
     title: "Ver la configuración del agente",
     description:
-      "Nombre, tono, instrucciones, reglas de escalado, saludo, rol, herramientas activas, si está encendido y tras cuántas horas sin el equipo vuelve sola la IA a una conversación en pausa (reactivateAfterHours; null = nunca). También dice si la IA del negocio está lista (aiConfigured, aiMensaje) y si la agenda existe en esta instancia (agendaEnabled).",
+      "Nombre, tono, instrucciones, reglas de escalado, saludo, rol, sector, herramientas activas, si está encendido y tras cuántas horas sin el equipo vuelve sola la IA a una conversación en pausa (reactivateAfterHours; null = nunca). También dice si la IA del negocio está lista (aiConfigured, aiMensaje) y si la agenda existe en esta instancia (agendaEnabled).",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -103,6 +104,11 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
         },
         escalationRules: { type: ["string", "null"], maxLength: 4000, description: "Cuándo pasar la conversación a una persona" },
         greeting: { type: ["string", "null"], maxLength: 1000, description: "Saludo del primer mensaje" },
+        sector: {
+          type: "string",
+          enum: [...CLAVES_SECTOR],
+          description: `A qué se dedica el negocio; activa las reglas de cumplimiento del rubro. ${SECTORES.map((s) => `${s.clave}: ${s.reglas}`).join(" ")} Quitar un sector (volver a general) quita esas reglas: confírmalo con el dueño.`,
+        },
         tools: {
           type: "array",
           items: { type: "string", enum: [...CLAVES_HERRAMIENTA] },
@@ -125,7 +131,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
       handler: h(profile.PUT),
       method: "PUT",
       path: "/api/v1/agent/profile",
-      body: solo(a, ["name", "tone", "instructions", "escalationRules", "greeting", "tools", "enabled", "reactivateAfterHours"]),
+      body: solo(a, ["name", "tone", "instructions", "escalationRules", "greeting", "sector", "tools", "enabled", "reactivateAfterHours"]),
     }),
   },
   {

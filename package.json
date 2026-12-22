@@ -33,6 +33,7 @@
     "test:e2e:laboratorio": "node --env-file=.env scripts/e2e-laboratorio.mjs",
     "test:e2e:automatizaciones": "node --env-file=.env scripts/e2e-automatizaciones.mjs",
     "test:e2e:permisos": "node --env-file=.env scripts/e2e-permisos-miembro.mjs",
+    "test:e2e:sector": "node --env-file=.env scripts/e2e-sector.mjs",
     "test:e2e:esperando": "node --env-file=.env scripts/e2e-esperando.mjs",
     "test:e2e:rafaga": "node --env-file=.env scripts/e2e-rafaga.mjs",
     "test:e2e:buscar-mensajes": "node --env-file=.env scripts/e2e-buscar-mensajes.mjs",

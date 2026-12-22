@@ -11,7 +11,12 @@ import Link from "next/link";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { AutomatizacionesPanel } from "@/components/agent/automatizaciones-panel";
 import { BrainStatusCard } from "@/components/agent/brain-status-card";
-import { externalDown, type BrainStatusDto } from "@/lib/brain-status";
+import {
+  cerebroSinSector,
+  externalDown,
+  type BrainHealthDto,
+  type BrainStatusDto,
+} from "@/lib/brain-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +29,7 @@ import {
   ROLES,
   type ClaveHerramienta,
 } from "@/lib/agent-roles";
+import { SECTORES, sectorDe, type ClaveSector } from "@/lib/agent-sectores";
 
 type Profile = {
   enabled: boolean;
@@ -36,6 +42,8 @@ type Profile = {
   reactivateAfterHours: number | null;
   /** 034 */
   role: string;
+  /** 067 — Clave del catálogo (`src/lib/agent-sectores.ts`). */
+  sector: string;
   tools: ClaveHerramienta[];
 };
 
@@ -139,6 +147,11 @@ export function AgentClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
       return false;
     }
     if (patch.enabled !== undefined) setSwitchError(null);
+    // 067 — El select no regresa al valor anterior mientras llega el refetch.
+    if (patch.sector !== undefined) {
+      const sector = patch.sector;
+      setProfile((p) => (p ? { ...p, sector } : p));
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
     void refetch();
@@ -227,6 +240,12 @@ export function AgentClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
           onTools={(tools) => void saveProfile({ tools })}
           onPreset={() => void cargarPreset()}
         />
+        <SectorSection
+          profile={profile}
+          cerebro={brain?.external.health ?? null}
+          puedeConfigurar={puedeConfigurar}
+          onSave={saveProfile}
+        />
         <ProfileSection
           profile={profile}
           puedeConfigurar={puedeConfigurar}
@@ -309,6 +328,81 @@ function RolSection({
         </ul>
         <p className="text-xs text-muted-foreground">
           {tr("El agente toma los cambios en unos minutos, sin redesplegar nada.")}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * 067 — El sector del negocio: lo elige quien administra y activa las reglas
+ * de cumplimiento del rubro. El texto de las reglas no se edita aquí: lo
+ * escribe y prueba el agente conectado (en Nea, `SECTOR_PACKS`), y no se
+ * debilita desde el chat ni desde el conocimiento.
+ *
+ * Un agente que no conoce el sector lo ignora sin fallar: por eso, si su
+ * `/health` no lo anuncia, la tarjeta lo dice en vez de dar por protegido al
+ * negocio.
+ */
+function SectorSection({
+  profile,
+  cerebro,
+  puedeConfigurar,
+  onSave,
+}: {
+  profile: Profile;
+  cerebro: BrainHealthDto | null;
+  puedeConfigurar: boolean;
+  onSave: (patch: Partial<Profile>) => Promise<boolean>;
+}) {
+  const { t: tr } = useI18n();
+  const [guardando, setGuardando] = useState<ClaveSector | null>(null);
+  const [error, setError] = useState(false);
+  const actual = sectorDe(guardando ?? profile.sector);
+
+  async function elegir(sector: ClaveSector) {
+    setGuardando(sector);
+    setError(false);
+    const ok = await onSave({ sector });
+    setGuardando(null);
+    setError(!ok);
+  }
+
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader>
+        <CardTitle>{tr("Sector del negocio")}</CardTitle>
+        <CardDescription>
+          {tr("A qué se dedica el negocio. Algunos sectores traen reglas de cuidado que el agente sigue siempre, digan lo que digan sus instrucciones.")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="agent-sector">{tr("Sector")}</Label>
+          <select
+            id="agent-sector"
+            value={actual.clave}
+            disabled={!puedeConfigurar || guardando !== null}
+            aria-describedby="agent-sector-reglas"
+            onChange={(e) => void elegir(e.target.value as ClaveSector)}
+            className="flex h-9 w-full max-w-sm rounded-md border border-input bg-card px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {SECTORES.map((s) => (
+              <option key={s.clave} value={s.clave}>
+                {systemText(tr.locale, s.etiqueta)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <p id="agent-sector-reglas" className="text-xs text-muted-foreground">
+          {systemText(tr.locale, actual.reglas)}
+        </p>
+        {cerebroSinSector(actual.clave, cerebro) && (
+          <p role="status" data-sector-aviso className="text-xs text-warning-text">
+            {tr("Tu agente conectado no confirma que conozca este sector: puede que no siga estas reglas. Si usas Nea, actualízala.")}</p>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {tr("No se pudo guardar el sector. Inténtalo de nuevo.")}</p>
+        )}
       </CardContent>
     </Card>
   );

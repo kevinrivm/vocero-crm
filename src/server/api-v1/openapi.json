@@ -775,10 +775,10 @@
     "/agent/profile": {
       "get": {
         "summary": "Configuración del agente",
-        "description": "Permiso: configure. Nombre, tono, instrucciones, reglas de escalado, saludo, rol, herramientas, si está encendido y `reactivateAfterHours` (tras cuántas horas sin el equipo vuelve sola la IA; `null` = nunca). También dice si la IA del negocio está lista (`aiConfigured`, `aiMensaje`) y si la agenda existe en esta instancia (`agendaEnabled`).",
+        "description": "Permiso: configure. Nombre, tono, instrucciones, reglas de escalado, saludo, rol, sector, herramientas, si está encendido y `reactivateAfterHours` (tras cuántas horas sin el equipo vuelve sola la IA; `null` = nunca). También dice si la IA del negocio está lista (`aiConfigured`, `aiMensaje`) y si la agenda existe en esta instancia (`agendaEnabled`).",
         "responses": {
           "200": {
-            "description": "`{ profile: { enabled, name, tone, instructions, escalationRules, greeting, role, tools }, agendaEnabled, aiConfigured, aiMensaje }`"
+            "description": "`{ profile: { enabled, name, tone, instructions, escalationRules, greeting, role, sector, tools }, agendaEnabled, aiConfigured, aiMensaje }`"
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -835,6 +835,14 @@
                     ],
                     "maxLength": 1000,
                     "description": "Saludo del primer mensaje"
+                  },
+                  "sector": {
+                    "type": "string",
+                    "enum": [
+                      "general",
+                      "estetica_salud"
+                    ],
+                    "description": "A qué se dedica el negocio: activa en el agente conectado las reglas de cumplimiento del rubro. `general` = sin reglas de sector."
                   },
                   "tools": {
                     "type": "array",
