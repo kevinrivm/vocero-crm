@@ -283,10 +283,13 @@ async function main() {
     body: JSON.stringify({ wabaId: MA, name: nueva, language: "es_MX", event: "APPROVED" }),
   });
   ok("webhook entregado con entry.id = Cuenta de mensajes", aprob.json?.delivered === true, JSON.stringify(aprob.json));
-  ok(
-    "la plantilla nueva pasa a aprobada",
-    (await plantillas()).find((t) => t.name === nueva)?.status === "approved"
-  );
+  // El webhook se acusa primero y se procesa después: se espera el cambio.
+  let estado = null;
+  for (let i = 0; i < 20 && estado !== "approved"; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 500));
+    estado = (await plantillas()).find((t) => t.name === nueva)?.status;
+  }
+  ok("la plantilla nueva pasa a aprobada", estado === "approved", String(estado));
 
   console.log("\n== Una plantilla importada se puede enviar ==");
   const tel = `52155${n}`;

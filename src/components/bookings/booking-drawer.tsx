@@ -385,7 +385,7 @@ function Reschedule({
                   <span className="text-sm font-semibold tabular-nums">
                     {h.day} {h.month}
                   </span>
-                  <span className="text-[10.5px] text-text-3">{list.length} {tr(" libres")}</span>
+                  <span className="text-[10.5px] text-text-3">{tr("{v0} libres", { v0: list.length })}</span>
                 </button>
               );
             })}

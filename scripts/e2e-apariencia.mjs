@@ -57,6 +57,13 @@ try {
   ok("login", r.ok());
   const sesion = await base.storageState();
   antes = (await (await base.request.get(`${BASE}/api/settings/appearance`)).json()).apariencia;
+  // Una conversación en la bandeja: el tamaño y la densidad se miden sobre ella.
+  await base.request.put(`${BASE}/api/settings/whatsapp`, {
+    data: { wabaId: "WABA-APA", phoneNumberId: "PN-APA", token: "tok-apa" },
+  });
+  await base.request.post(`${BASE}/api/dev/wa-mock/inbound`, {
+    data: { phoneNumberId: "PN-APA", from: "5215550000062", name: "Cliente Apariencia", text: "Hola" },
+  });
   // Se parte de la de Vocero para que lo de abajo no dependa de corridas anteriores.
   await base.request.put(`${BASE}/api/settings/appearance`, {
     data: { tema: "menta", letra: "urbanist", tamano: "normal", densidad: "normal" },

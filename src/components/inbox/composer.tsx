@@ -369,7 +369,7 @@ export function Composer({
         {content}
         {conError && error && (
           <p role="alert" className="bg-background px-[18px] pb-3 text-xs text-destructive">
-            {error}
+            {systemText(tr.locale, error)}
           </p>
         )}
         {dragging && acceptsDrop && (
@@ -568,7 +568,7 @@ export function Composer({
         <div className="mt-1.5 flex items-center justify-between">
           {error ? (
             <p role="alert" className="text-xs text-destructive">
-              {error}
+              {systemText(tr.locale, error)}
             </p>
           ) : (
             <span />
@@ -874,7 +874,7 @@ export function Composer({
       </div>
       )}
       <div className="mt-1.5 flex items-center justify-between">
-        {error ? <p className="text-xs text-destructive">{systemText(tr.locale, error)}</p> : <span />}
+        {error ? <p role="alert" className="text-xs text-destructive">{systemText(tr.locale, error)}</p> : <span />}
         <p className="font-mono text-[10.5px] tracking-[0.04em] text-text-3">
           {soloPersona
             ? tr("Ventana humana · quedan {v0}", {v0: formatRemainingLong(human!.remainingMs, tr.locale)})

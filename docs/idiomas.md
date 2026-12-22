@@ -1,6 +1,6 @@
 # Idiomas de la interfaz
 
-Este fork se basa en Vocero 2.12.2 y permite español (`es`) y portugués de Brasil (`pt-BR`).
+Desde la 2.15.0, la interfaz está en español (`es`) y portugués de Brasil (`pt-BR`).
 En **Ajustes → Marca → Idioma predeterminado**, el propietario elige el idioma
 del negocio. El selector del menú de cuenta, del cajón móvil y del acceso permite elegir un idioma
 para este navegador o volver al predeterminado del negocio.
@@ -56,17 +56,14 @@ sobre una instancia local descartable con `WA_MOCK_ENABLED=true`.
 El guion crea cuentas de prueba y datos demo, revisa escritorio/móvil y guarda
 capturas en `.tmp/i18n-screens/`; no conecta canales ni envía mensajes.
 
-## Integración con 2.12.2
+## Detalles
 
-El selector de idioma está en el menú **Tu cuenta** del riel de escritorio y en el cajón de navegación del teléfono. La preferencia de idioma y la apariencia se guardan por separado. Se conservan el idioma de empresa, la cookie del navegador y el contenido original de contactos y mensajes.
+El selector de idioma está en el menú **Tu cuenta** del riel de escritorio y en el
+cajón de navegación del teléfono. El idioma y la apariencia se guardan por separado.
 
-Se incorporan traducciones para la interfaz y las funciones 061–066. La base 2.12.2 aplica al arrancar las migraciones oficiales pendientes; en desarrollo, ejecuta `pnpm db:migrate`. No se modifican las credenciales ni el perfil del agente. Para desplegar este fork con portugués hay que construir su código, no descargar únicamente la imagen oficial.
-
-
-La integración conserva las funciones 061–066: riel de navegación, Apariencia,
-fondo ilustrado, lista compartida, Cuenta de mensajes y Embedded Signup v4.
-Sin las tres variables opcionales de Meta, solo se muestra la conexión manual.
-La migración 0026 agrega una columna opcional; no reemplaza credenciales.
+Los textos que entraron después de la 2.14.1 viven en `catalogs/main-2-15.ts`. Al
+agregar un texto a la interfaz, va en español y en portugués: el tipo de `t()` no
+deja usar una clave que no esté en el catálogo.
 
 Los booleanos de la ficha se presentan como «Sim/Não» en portugués y siguen
 siendo booleanos al guardarse. Solo las empresas nuevas reciben etapas iniciales

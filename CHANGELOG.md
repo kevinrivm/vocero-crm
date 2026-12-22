@@ -5,22 +5,57 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
-## Sin publicar
+## 2.15.0 — 2026-12-21
 
-### Idiomas de interfaz (fork pt-BR)
+La interfaz ya habla portugués de Brasil, un programa puede escribirle primero
+a un contacto con una plantilla por la API v1, y las escrituras de Ajustes
+exigen poder configurar. Además, Next.js 16 y Better Auth 1.7. Actualizar es
+redesplegar con la etiqueta `2.15.0`: las migraciones `0035` y `0036` se
+aplican solas al arrancar. Sin variables nuevas.
 
-- Interfaz en español y portugués de Brasil, con idioma de la empresa y
-  preferencia del navegador. Se integra `main` 2.14.1, incluida la conexión
-  con Meta para números nuevos y para la app WhatsApp Business.
-- Los booleanos de la ficha conservan su tipo al editar «Sim/Não». Las empresas
-  nuevas reciben etapas en su idioma; las existentes conservan sus datos.
-- Traducciones de descripciones de canales y formato brasileño de teléfonos
-  solo en la presentación. Moneda, huso e idioma del agente son independientes.
+**Antes de actualizar:** si alguien con rol de miembro (`member`) cambiaba la
+conexión de WhatsApp, la IA o los canales, ahora recibe un 403. Dale el rol de
+administrador en Ajustes → Equipo.
 
-Construir desde esta rama para incluir los idiomas. Al actualizar desde 2.1,
-las migraciones oficiales pendientes se aplican al arrancar el contenedor. En
-desarrollo, ejecutar `pnpm db:migrate`. Nea mantiene su versión propia 2.0.2.
-La versión publicada la determina el mantenedor. Véase [Idiomas](docs/idiomas.md).
+### Nuevo
+
+- **Interfaz en español y portugués de Brasil** (spec 039, #143). El
+  propietario elige el idioma del negocio en Ajustes → Marca y cada quien puede
+  cambiar el de su navegador. Sin elegir nada, todo sigue en español. Moneda,
+  zona horaria, mensajes y el idioma en que contesta el agente no cambian. Una
+  instalación nueva recibe sus etapas iniciales en el idioma elegido. Ver
+  [Idiomas](docs/idiomas.md).
+- **Escribir primero desde un programa** (spec 080, #218). Con `API_V1=on`,
+  `POST /api/v1/templates/send` manda una plantilla aprobada a una conversación
+  o a un contacto, con una llave que tenga el permiso de enviar. Ver
+  [la guía de la API](docs/api-v1.md).
+- **Los mensajes borrados en WhatsApp se ven como eliminados** (#227). Antes la
+  Bandeja seguía enseñando el contenido como si nada.
+- **Instagram con Meta directo: lo que contestas desde la app aparece en la
+  Bandeja** (#230) y el agente te deja esa conversación, igual que con
+  WhatsApp. Un mensaje enviado desde el CRM no se duplica con su eco.
+- **Instagram con Meta directo: el contacto llega con su nombre** (#229), no
+  solo con su identificador.
+
+### Seguridad
+
+- **Las escrituras de Ajustes exigen poder configurar** (#244). Un miembro ya
+  no puede desconectar el número, cambiar la llave de IA ni redirigir el
+  proveedor llamando a la API directamente.
+- **Better Auth 1.7.30** y dependencias al día (#241): corrige una
+  vulnerabilidad crítica y dos altas en producción.
+
+### Corregido
+
+- **El score del Laboratorio dice la verdad** (#226). Un caso que el juez
+  contestaba con otro formato salía de la cuenta e inflaba el resultado; los
+  casos sin respuesta del agente ahora cuentan como cero.
+- **Instagram con Meta directo valida el ID de la cuenta profesional** (#228).
+  Con el ID equivocado la conexión se guardaba y los mensajes no llegaban.
+
+### Interno
+
+- Next.js 15.5 → 16.5 y React Hooks v7 en verde (#238, #239, #240).
 
 ## 2.14.1 — 2026-12-10
 
