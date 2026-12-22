@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { MessageSquareText, X } from "lucide-react";
 import type {
@@ -19,6 +20,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PriorityPicker } from "./priority-picker";
 import type { BoardLead } from "./pipeline-client";
+
+function montoDe(cents: number | null): string {
+  return cents === null ? "" : (cents / 100).toFixed(2);
+}
 
 /**
  * El trato, abierto, sin salir del tablero.
@@ -50,7 +55,7 @@ export function LeadDrawer({
   const [ficha, setFicha] = useState<FichaDto>({});
   // 018: de qué anuncio llegó; null si escribió por su cuenta.
   const [anuncio, setAnuncio] = useState<AnuncioDto | null>(null);
-  const [monto, setMonto] = useState("");
+  const [monto, setMonto] = useState(() => montoDe(lead.amountCents));
   const [editandoMonto, setEditandoMonto] = useState(false);
 
   const contactId = lead.contact.id;
@@ -64,14 +69,20 @@ export function LeadDrawer({
     setAnuncio(detail?.anuncio ?? null);
   }, [contactId]);
 
-  // Al abrir otro trato no puede asomarse el anuncio del anterior.
-  useEffect(() => setAnuncio(null), [contactId]);
-
-  useEffect(() => {
+  // Al abrir otro trato no puede asomarse el anuncio del anterior, y el monto
+  // sigue al del trato (se ajusta en el render, no en un efecto: 084).
+  const [contactoVisto, setContactoVisto] = useState(contactId);
+  if (contactId !== contactoVisto) {
+    setContactoVisto(contactId);
+    setAnuncio(null);
+  }
+  const [montoVisto, setMontoVisto] = useState(lead.amountCents);
+  if (lead.amountCents !== montoVisto) {
+    setMontoVisto(lead.amountCents);
     setEditandoMonto(false);
-    setMonto(lead.amountCents === null ? "" : (lead.amountCents / 100).toFixed(2));
-    void cargarFicha();
-  }, [cargarFicha, lead.amountCents]);
+    setMonto(montoDe(lead.amountCents));
+  }
+  useCargar(cargarFicha);
 
   // Escape cierra: un cajón que solo se cierra con el ratón estorba a quien
   // revisa el tablero con el teclado.

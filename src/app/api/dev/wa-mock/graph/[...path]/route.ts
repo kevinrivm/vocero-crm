@@ -41,6 +41,16 @@ const MOCK_APP = {
   link: "https://www.facebook.com/games/?app_id=mock-app",
 };
 
+/**
+ * 083 — La app de un token: la que lo canjeó, la que nombra un token de
+ * prueba `EAAG-app-<appId>-…`, o la app del mock.
+ */
+function appDelToken(token: string): string {
+  return (
+    getWaMockState().tokenApps[token] ?? /^EAAG-app-([^-]+)-/.exec(token)?.[1] ?? MOCK_APP.id
+  );
+}
+
 function bearerToken(req: Request): string {
   const h = req.headers.get("authorization") ?? "";
   return h.startsWith("Bearer ") ? h.slice(7) : "";
@@ -179,16 +189,17 @@ export async function GET(req: Request, ctx: Params) {
   if (path.length === 2 && path[0] === "oauth" && path[1] === "access_token") {
     const params = new URL(req.url).searchParams;
     const code = params.get("code") ?? "";
+    const clientId = params.get("client_id") ?? "";
+    const clientSecret = params.get("client_secret") ?? "";
     const state = getWaMockState();
-    const secret = getEnv().META_APP_SECRET ?? "";
-    if (
-      !code ||
-      code.startsWith("es-invalido") ||
-      state.usedCodes.includes(code) ||
-      !params.get("client_id") ||
-      params.get("client_secret") !== secret
-    ) {
-      return Response.json(
+    const env = getEnv();
+    // 081 — el secreto vale si es el del entorno o el de una app sembrada.
+    const secretoValido =
+      Boolean(clientId) &&
+      (clientSecret === (env.META_APP_SECRET ?? "") ||
+        (Boolean(clientSecret) && state.apps[clientId]?.secret === clientSecret));
+    const oauthError = () =>
+      Response.json(
         {
           error: {
             message: "Invalid verification code format.",
@@ -199,12 +210,68 @@ export async function GET(req: Request, ctx: Params) {
         },
         { status: 400 }
       );
+
+    // 081 — Token de app (`grant_type=client_credentials`): lo que pide el
+    // CRM al guardar la app para comprobar App ID + secreto. Un App ID que
+    // empieza en 5 simula a Meta caído.
+    if (params.get("grant_type") === "client_credentials") {
+      if (clientId.startsWith("5")) {
+        return Response.json({ error: { message: "Service unavailable", code: 2 } }, { status: 503 });
+      }
+      const delEntorno =
+        clientId === (env.META_APP_ID ?? "") && clientSecret === (env.META_APP_SECRET ?? "");
+      const sembrada = Boolean(clientSecret) && state.apps[clientId]?.secret === clientSecret;
+      if (!delEntorno && !sembrada) return oauthError();
+      return Response.json({ access_token: `app-token-${clientId}`, token_type: "bearer" });
+    }
+
+    if (!code || code.startsWith("es-invalido") || state.usedCodes.includes(code) || !secretoValido) {
+      return oauthError();
     }
     state.usedCodes.push(code);
+    state.tokenApps[`EAAG-embedded-${code}`] = clientId;
     return Response.json({
       access_token: `EAAG-embedded-${code}`,
       token_type: "bearer",
     });
+  }
+
+  // 082 — GET debug_token?input_token=… con el token de app `appId|secreto`:
+  // de qué app es la autorización y qué cuentas nombra (`granular_scopes`).
+  // Es lo que lee el CRM cuando la ventana de coexistencia cerró sin cuenta.
+  // 083 — GET /app: la app del token.
+  if (path.length === 1 && path[0] === "app") {
+    return Response.json({ id: appDelToken(token), name: MOCK_APP.name });
+  }
+
+  if (path.length === 1 && path[0] === "debug_token") {
+    const [appId = "", secreto = ""] = token.split("|");
+    const env = getEnv();
+    const state = getWaMockState();
+    const appValida =
+      Boolean(appId && secreto) &&
+      ((appId === (env.META_APP_ID ?? "") && secreto === (env.META_APP_SECRET ?? "")) ||
+        state.apps[appId]?.secret === secreto);
+    if (!appValida) return invalidTokenResponse();
+    const input = new URL(req.url).searchParams.get("input_token") ?? "";
+    return Response.json({
+      data: {
+        app_id: appId,
+        is_valid: input.startsWith("EAAG-embedded-"),
+        granular_scopes: [
+          { scope: "whatsapp_business_management", target_ids: state.cuentasAutorizadas },
+          { scope: "whatsapp_business_messaging", target_ids: state.cuentasAutorizadas },
+        ],
+      },
+    });
+  }
+
+  // 081 — GET {appId}?fields=id,name con el token de app: el nombre de la app.
+  if (path.length === 1 && token.startsWith("app-token-")) {
+    const appId = token.slice("app-token-".length);
+    if (path[0] !== appId) return invalidTokenResponse();
+    const name = getWaMockState().apps[appId]?.name ?? "App del entorno";
+    return Response.json({ id: appId, name });
   }
 
   // 074 — GET me?fields=id,username → la cuenta de Instagram del token, como
@@ -262,7 +329,7 @@ export async function GET(req: Request, ctx: Params) {
       data: sub
         ? [
             {
-              whatsapp_business_api_data: MOCK_APP,
+              whatsapp_business_api_data: { ...MOCK_APP, id: sub.appId ?? MOCK_APP.id },
               ...(sub.overrideCallbackUri
                 ? { override_callback_uri: sub.overrideCallbackUri }
                 : {}),
@@ -341,6 +408,15 @@ export async function GET(req: Request, ctx: Params) {
   // 017 — GET {pageId}?fields=id,name → validación de la página de Facebook
   if (path.length === 1 && /(^|,)name(,|$)/.test(fields)) {
     return Response.json({ id: path[0], name: "Página de prueba Vocero" });
+  }
+
+  // 082 — GET {phoneNumberId}?fields=is_on_biz_app → si el número sembrado
+  // vive en la app WhatsApp Business.
+  if (path.length === 1 && fields.includes("is_on_biz_app")) {
+    const n = Object.values(getWaMockState().wabaNumbers)
+      .flat()
+      .find((x) => x.id === path[0]);
+    return Response.json({ id: path[0], is_on_biz_app: n?.is_on_biz_app === true });
   }
 
   // GET {phoneNumberId}?fields=... → validación del wizard
@@ -664,6 +740,7 @@ export async function POST(req: Request, ctx: Params) {
         : "";
     getWaMockState().wabaSubscriptions[path[0]!] = {
       overrideCallbackUri: uri || null,
+      appId: appDelToken(token),
     };
     return Response.json({ success: true });
   }

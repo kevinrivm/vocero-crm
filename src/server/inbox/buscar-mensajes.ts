@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { Channel } from "@/lib/channels";
@@ -85,7 +85,16 @@ export async function buscarMensajes(
         eq(schema.mediaAsset.organizationId, schema.message.organizationId)
       )
     )
-    .where(scoped(schema.message.organizationId, organizationId, eq(schema.conversation.isTest, false), coincide))
+    .where(
+      scoped(
+        schema.message.organizationId,
+        organizationId,
+        eq(schema.conversation.isTest, false),
+        // #196: lo que quien lo mandó borró no se encuentra, como en WhatsApp.
+        isNull(schema.message.deletedAt),
+        coincide
+      )
+    )
     .orderBy(desc(schema.message.createdAt), desc(schema.message.id))
     .limit(Math.min(Math.max(limite, 1), BUSQUEDA_MAX_RESULTADOS));
 
