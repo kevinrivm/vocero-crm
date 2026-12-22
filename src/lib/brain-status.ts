@@ -47,6 +47,8 @@ export type BrainHealthDto = {
   commit?: string;
   commitVerified?: boolean;
   mode?: BrainMode;
+  /** 067 — Los sectores cuyas reglas conoce; sin la llave, no lo dice. */
+  sectors?: string[];
   relay?: BrainRelayDto;
 };
 
@@ -117,6 +119,16 @@ export type BrainStatusDto = {
  */
 export function externalBrainName(status: BrainStatusDto): string | null {
   return status.external.health?.mode ? "Nea" : null;
+}
+
+/**
+ * 067 — Un cerebro en línea que no anuncia el sector elegido: puede que ignore
+ * sus reglas (una Nea anterior, un bot propio). Sin `/health` o con él caído
+ * no se afirma nada: la tarjeta de «Quién responde» ya lo cuenta.
+ */
+export function cerebroSinSector(sector: string, health: BrainHealthDto | null): boolean {
+  if (sector === "general" || !health?.reachable) return false;
+  return !(health.sectors ?? []).includes(sector);
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   rolDe,
   type ClaveHerramienta,
 } from "@/lib/agent-roles";
+import { CLAVES_SECTOR, sectorDe, type ClaveSector } from "@/lib/agent-sectores";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { leerConfigDespacho, urlSaludCerebro } from "@/server/brains/config";
 import { getBrainHealth } from "@/server/bot/status";
@@ -38,6 +39,8 @@ export const GET = conSesion(async (session) => {
       reactivateAfterHours: p.reactivateAfterHours,
       // 034
       role: rolDe(p.role).clave,
+      // 067 — La clave efectiva: sin elegir, o una que ya no exista, es General.
+      sector: sectorDe(p.sector).clave,
       tools: herramientasEfectivas(p.tools),
     },
     // 034 — Sin la bandera, la pantalla no ofrece agendar ni reprogramar.
@@ -67,6 +70,8 @@ const putSchema = z.object({
     .max(HORAS_REACTIVACION_MAX, `Las horas no pueden pasar de ${HORAS_REACTIVACION_MAX} (30 días)`)
     .nullable()
     .optional(),
+  // 067 — Solo claves del catálogo de sectores; las reglas no son editables.
+  sector: z.enum(CLAVES_SECTOR as [ClaveSector, ...ClaveSector[]]).optional(),
   // 034 — Solo claves del catálogo; `escalar` se guarda siempre.
   tools: z
     .array(z.enum(CLAVES_HERRAMIENTA as [ClaveHerramienta, ...ClaveHerramienta[]]))

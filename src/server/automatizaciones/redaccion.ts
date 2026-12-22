@@ -1,3 +1,4 @@
+import { sectorDe } from "@/lib/agent-sectores";
 import { llamarModelo, type MensajeParaJuicio, type Uso } from "./juicio";
 
 /**
@@ -18,6 +19,8 @@ export type AgenteParaRedaccion = {
   tone: string | null;
   instructions: string | null;
   escalationRules: string | null;
+  /** 067 — Clave del sector; null = General. */
+  sector: string | null;
 };
 
 export type EntradaRedaccion = {
@@ -56,6 +59,7 @@ export function armarPromptRedaccion(e: EntradaRedaccion): { system: string; use
     "- No digas que es un mensaje automático ni que eres una IA. No saludes como si fuera la primera vez.",
     "- NO menciones precios, promociones, descuentos ni fechas límite que no aparezcan en el conocimiento del negocio de abajo. Si no estás seguro de un dato, no lo pongas.",
     "- No prometas nada que el negocio no ofrezca en su conocimiento.",
+    ...sectorDe(a.sector).seguimiento.map((r) => `- ${r}`),
     "- Escribe en el idioma en que ha escrito el cliente.",
     "- Sin Markdown: nada de asteriscos, títulos, listas ni enlaces con corchetes.",
     "- Termina con una pregunta fácil de contestar.",

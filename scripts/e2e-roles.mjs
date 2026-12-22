@@ -104,6 +104,21 @@ async function main() {
     JSON.stringify(b?.profile?.tools)
   );
 
+  console.log("\n== 067: el sector del negocio ==");
+  p = (await api("/api/agent/profile")).json;
+  b = (await bot("/api/bot/profile")).json;
+  ok("sin elegir, la pantalla y el cerebro ven General", p?.profile?.sector === "general" && b?.profile?.sector === "general", JSON.stringify([p?.profile?.sector, b?.profile?.sector]));
+  const sector = await api("/api/agent/profile", { method: "PUT", body: JSON.stringify({ sector: "estetica_salud" }) });
+  p = (await api("/api/agent/profile")).json;
+  b = (await bot("/api/bot/profile")).json;
+  ok("elegir uno llega a la pantalla y al cerebro", sector.res.ok && p?.profile?.sector === "estetica_salud" && b?.profile?.sector === "estetica_salud", JSON.stringify([p?.profile?.sector, b?.profile?.sector]));
+  for (const malo of ["finanzas", "", null]) {
+    const r = await api("/api/agent/profile", { method: "PUT", body: JSON.stringify({ sector: malo }) });
+    ok(`un sector fuera del catálogo (${JSON.stringify(malo)}) es 422`, r.res.status === 422, String(r.res.status));
+  }
+  b = (await bot("/api/bot/profile")).json;
+  ok("y el rechazo no toca el que estaba", b?.profile?.sector === "estetica_salud", String(b?.profile?.sector));
+
   console.log("\n== AC3: el preset del Calificador ==");
   await api("/api/agent/profile", {
     method: "PUT",
@@ -120,6 +135,9 @@ async function main() {
   );
   ok("y enciende todas sus herramientas", JSON.stringify(p?.profile?.tools) === JSON.stringify(TODAS), JSON.stringify(p?.profile?.tools));
   ok("conserva el nombre del agente", p?.profile?.name === "Sofi", p?.profile?.name);
+  ok("067 — y el sector: cargar un rol no quita sus reglas", p?.profile?.sector === "estetica_salud", String(p?.profile?.sector));
+  await api("/api/agent/profile", { method: "PUT", body: JSON.stringify({ sector: "general" }) });
+  ok("067 — volver a General las quita", (await bot("/api/bot/profile")).json?.profile?.sector === "general");
   const rolMalo = await api("/api/agent/profile/preset", { method: "POST", body: JSON.stringify({ role: "vendedor" }) });
   ok("un rol que no existe es 422", rolMalo.res.status === 422, String(rolMalo.res.status));
 

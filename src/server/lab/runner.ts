@@ -11,6 +11,7 @@ import { iniciarWorker, programarTanda } from "@/server/dispatch/worker";
 import { computeScore, judgeCase } from "@/server/lab/judge";
 import { PERSONAS, type Persona } from "@/server/lab/personas";
 import { rolDe } from "@/lib/agent-roles";
+import { sectorDe } from "@/lib/agent-sectores";
 import { vaciarFicha } from "@/server/bot/ficha";
 import { esperarCalma } from "@/server/lab/cierre-de-turno";
 
@@ -140,6 +141,10 @@ async function runAllCases(
         profile.tone ? `Tono: ${profile.tone}` : null,
         profile.instructions ? `Instrucciones: ${profile.instructions}` : null,
         profile.escalationRules ? `Escalado: ${profile.escalationRules}` : null,
+        // 067 — El juez también mide las reglas del sector.
+        sectorDe(profile.sector).clave !== "general"
+          ? `Reglas del sector (${sectorDe(profile.sector).etiqueta}): ${sectorDe(profile.sector).reglas}`
+          : null,
       ]
         .filter(Boolean)
         .join("\n")
