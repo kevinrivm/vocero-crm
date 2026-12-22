@@ -82,6 +82,26 @@ try {
   }
   const { miembro, admin } = cuentas;
 
+  // Va primero: la demostración solo se carga sobre una base vacía.
+  console.log("\n== La demostración, con la base vacía ==");
+  const bandejaVacia = async (quien) => {
+    const page = await quien.ctx.newPage();
+    await page.goto(`${BASE}/inbox`, { timeout: 60000 });
+    await page.getByText("Sin conversaciones todavía").first().waitFor({ timeout: 20000 });
+    const n = await page.getByRole("button", { name: "Cargar datos de demostración" }).count();
+    await page.close();
+    return n > 0;
+  };
+  const [demoMiembro, demoAdmin] = await Promise.all([bandejaVacia(miembro), bandejaVacia(admin)]);
+  ok("pantalla: cargar la demostración — el admin sí, el miembro no", demoAdmin && !demoMiembro, JSON.stringify({ demoAdmin, demoMiembro }));
+  r = await miembro.api("/api/seed/demo", "POST");
+  ok("miembro: cargar la demostración → 403", r.status === 403 && r.json?.error?.code === "forbidden", `${r.status} ${r.texto}`);
+  ok("no entró ningún contacto", (await sql`select count(*)::int as n from contact`)[0].n === 0);
+  r = await admin.api("/api/seed/demo", "POST");
+  ok("admin: cargar la demostración → 200", r.status === 200, `${r.status} ${r.texto}`);
+  // El resto del guion mira la pantalla de Plantillas vacía.
+  await sql`delete from template`;
+
   // Una corrida terminada con una sugerencia, para no gastar una de verdad.
   const [org] = await sql`select id from organization limit 1`;
   const runId = `run_perm_${RUN}`;

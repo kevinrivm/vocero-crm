@@ -40,6 +40,7 @@ const SOLO_CONFIGURA = [
   "pipeline/stages POST",
   "pipeline/stages/[id] DELETE",
   "pipeline/stages/[id] PATCH",
+  "seed/demo POST",
   "templates POST",
 ];
 
@@ -75,8 +76,6 @@ const TODO_EL_EQUIPO = [
   "followups POST",
   "followups/[id]/cancel POST",
   "pipeline/leads/[id] PATCH",
-  // Pendiente de decidir: hoy cualquiera la carga si la base está vacía.
-  "seed/demo POST",
   // Solo trae de Meta el estado de revisión.
   "templates/sync POST",
 ];
@@ -134,6 +133,7 @@ describe("un miembro recibe 403 antes de tocar nada", () => {
     ["pipeline/stages POST", () => import("@/app/api/pipeline/stages/route")],
     ["pipeline/stages/[id] PATCH", () => import("@/app/api/pipeline/stages/[id]/route")],
     ["pipeline/stages/[id] DELETE", () => import("@/app/api/pipeline/stages/[id]/route")],
+    ["seed/demo POST", () => import("@/app/api/seed/demo/route")],
     ["templates POST", () => import("@/app/api/templates/route")],
   ];
   it.each(casos)("%s", async (clave, cargar) => {

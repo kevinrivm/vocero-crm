@@ -59,10 +59,13 @@ const isWideEnoughForPanel = () =>
 export function InboxClient({
   channels,
   canDelete = false,
+  puedeCargarDemo = false,
 }: {
   channels: readonly Channel[];
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
+  /** La bandeja vacía ofrece la demostración solo a quien configura. */
+  puedeCargarDemo?: boolean;
 }) {
   const { t: tr } = useI18n();
 
@@ -549,6 +552,7 @@ export function InboxClient({
           </p>
         )}
         <ConversationList
+          puedeCargarDemo={puedeCargarDemo}
           conversations={conversations}
           channels={channels}
           selectedId={selectedId}

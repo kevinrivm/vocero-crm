@@ -54,9 +54,11 @@ const FOCO_SEPARADO =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 function InboxEmptyState({
+  puedeCargarDemo,
   onSeeded,
   channels,
 }: {
+  puedeCargarDemo: boolean;
   onSeeded: () => void;
   channels: readonly Channel[];
 }) {
@@ -82,6 +84,7 @@ function InboxEmptyState({
       title={tr("Sin conversaciones todavía")}
       description={emptyInboxDescription(channels.map((ch) => CHANNEL_LABEL[ch]), tr.locale)}
       action={
+        puedeCargarDemo &&
         !failed && (
           <Button
             size="sm"
@@ -102,6 +105,7 @@ export function ConversationList({
   conversations: conversationsProp,
   channels,
   selectedId,
+  puedeCargarDemo = false,
   onSelect,
   onSeeded,
   onTogglePin,
@@ -111,6 +115,7 @@ export function ConversationList({
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
   selectedId: string | null;
+  puedeCargarDemo?: boolean;
   onSelect: (id: string) => void;
   onSeeded: () => void;
   /** 070 — Fijar o desfijar el chat (de cada usuario). */
@@ -485,7 +490,11 @@ export function ConversationList({
         {loading ? (
           <p className="p-6 text-center text-xs text-text-3">{tr("Cargando…")}</p>
         ) : conversations.length === 0 ? (
-          <InboxEmptyState onSeeded={onSeeded} channels={channels} />
+          <InboxEmptyState
+            puedeCargarDemo={puedeCargarDemo}
+            onSeeded={onSeeded}
+            channels={channels}
+          />
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             {/* 028: un canal en el que nadie ha escrito no es una búsqueda fallida. */}
