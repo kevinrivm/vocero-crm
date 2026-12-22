@@ -12,6 +12,7 @@ const config = [
       "next-env.d.ts",
       ".tmp-seed-demo.mjs",
       ".tmp-*.mjs",
+      ".tmp/**",
     ],
   },
   ...nextVitals,

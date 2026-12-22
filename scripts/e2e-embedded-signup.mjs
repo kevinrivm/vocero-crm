@@ -35,6 +35,8 @@ import { existsSync } from "node:fs";
 import { chromium } from "playwright";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
+const locale = process.env.E2E_LOCALE === "pt-BR" ? "pt-BR" : "es";
+const texto = (es, pt) => locale === "pt-BR" ? pt : es;
 const EMAIL = process.env.E2E_EMAIL ?? "e2e@vocero.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "password-e2e-123";
 
@@ -205,18 +207,18 @@ async function ajustesEnElNavegador() {
   const browser = await abrirNavegador();
   try {
     const { page } = await paginaDeAjustes(browser);
-    const form = page.getByRole("form", { name: "App de Meta" });
+    const form = page.getByRole("form", { name: texto("App de Meta", "App da Meta") });
     await form.waitFor();
-    ok("sin app se ve el formulario y no el botón", (await form.isVisible()) && !(await page.getByRole("button", { name: "Conectar con Meta" }).isVisible()));
+    ok("sin app se ve el formulario y no el botón", (await form.isVisible()) && !(await page.getByRole("button", { name: texto("Conectar con Meta", "Conectar com a Meta") }).isVisible()));
     ok("con el dominio a pegar en Meta", (await form.textContent())?.includes(new URL(BASE).host) === true);
     await page.getByLabel("App ID").fill(APP_ID);
     await page.getByLabel("Configuration ID").fill(CONFIG_ID);
-    await page.getByLabel("Clave secreta de la app").fill(APP_SECRET);
-    await page.getByRole("button", { name: "Guardar app de Meta" }).click();
-    const aviso = page.getByRole("status").filter({ hasText: "App de Meta guardada y verificada." });
+    await page.getByLabel(texto("Clave secreta de la app", "Chave secreta do app")).fill(APP_SECRET);
+    await page.getByRole("button", { name: texto("Guardar app de Meta", "Salvar app da Meta") }).click();
+    const aviso = page.getByRole("status").filter({ hasText: texto("App de Meta guardada y verificada.", "App da Meta salvo e verificado.") });
     await aviso.waitFor({ timeout: 30000 });
     ok("guarda y avisa que Meta la verificó (CA-2)", await aviso.isVisible());
-    const boton = page.getByRole("button", { name: "Conectar con Meta" });
+    const boton = page.getByRole("button", { name: texto("Conectar con Meta", "Conectar com a Meta") });
     await boton.waitFor();
     ok("aparece el botón «Conectar con Meta»", await boton.isVisible());
     const linea = page.getByText(APP_NAME);
@@ -548,6 +550,7 @@ async function abrirNavegador() {
 /** Una pestaña con sesión en Ajustes → WhatsApp, con el SDK de Meta falso. */
 async function paginaDeAjustes(browser, alta = ALTA_NORMAL) {
   const ctx = await browser.newContext();
+  await ctx.addCookies([{ name: "vocero-locale", value: locale, url: BASE }]);
   await ctx.route("**/api/events*", (route) => route.abort());
   await ctx.route("https://connect.facebook.net/**", (route) =>
     route.fulfill({ contentType: "application/javascript", body: SDK_FALSO(alta.code) })
@@ -556,7 +559,7 @@ async function paginaDeAjustes(browser, alta = ALTA_NORMAL) {
     route.fulfill({ contentType: "text/html", body: alta.iframe })
   );
   ctx.setDefaultNavigationTimeout(120000);
-  ctx.setDefaultTimeout(30000);
+  ctx.setDefaultTimeout(Number(process.env.E2E_TIMEOUT_MS) || 30000);
   const login = await ctx.request.post(`${BASE}/api/auth/sign-in/email`, {
     headers: { origin: BASE },
     data: { email: EMAIL, password: PASSWORD },
@@ -581,26 +584,28 @@ async function enElNavegador() {
     // 083 — la cuenta venía de otra instancia con la MISMA app de Meta: su
     // override sí desvía lo nuestro; el alta lo quita y la tarjeta lo dice.
     const appDelAlta = modoAjustes ? APP_ID : (process.env.META_APP_ID ?? "");
+    const hostAnterior = "otra-ui.ejemplo.test";
     await fetch(`${BASE}/api/dev/wa-mock/graph/v25.0/${WABA_COEX_UI}/subscribed_apps`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer EAAG-app-${appDelAlta}-x` },
-      body: JSON.stringify({ override_callback_uri: "https://otra-ui.ejemplo.test/api/webhooks/wa/secreto-ui" }),
+      body: JSON.stringify({ override_callback_uri: `https://${hostAnterior}/api/webhooks/wa/secreto-ui` }),
     });
     const coex = await paginaDeAjustes(browser, ALTA_COEX);
-    const botonCoex = coex.page.getByRole("button", { name: "Conectar con Meta" });
+    const botonCoex = coex.page.getByRole("button", { name: texto("Conectar con Meta", "Conectar com a Meta") });
     await botonCoex.waitFor();
-    await coex.page.getByText("Si conectas el número de tu app WhatsApp Business").waitFor();
+    await coex.page.getByText(texto("Si conectas el número de tu app WhatsApp Business", "Se você conectar o número do seu app WhatsApp Business")).waitFor();
     ok("la tarjeta explica qué cambia en la app", true);
     await coex.page.waitForFunction(() => window.__fb?.init !== null && window.__fb?.init !== undefined);
     await botonCoex.click();
     const exitoCoex = coex.page.getByRole("status").filter({ hasText: "Conectado +52 1 462 000 0002" });
     await exitoCoex.waitFor({ timeout: 60000 });
     const textoCoex = (await exitoCoex.textContent()) ?? "";
-    ok("termina y dice que sigue en la app del teléfono", textoCoex.includes("Sigue funcionando en la app WhatsApp Business"), textoCoex);
-    ok("sin PIN que mostrar", !/PIN de verificación/.test(textoCoex), textoCoex);
+    ok("termina y dice que sigue en la app del teléfono", textoCoex.includes(texto("Sigue funcionando en la app WhatsApp Business", "Continua funcionando no app WhatsApp Business")), textoCoex);
+    ok("sin PIN que mostrar", !textoCoex.includes(texto("PIN de verificación", "PIN da verificação")), textoCoex);
     ok(
       "083: avisa que los mensajes iban a la otra instancia y ahora llegan aquí",
-      textoCoex.includes("mandaba los mensajes a otra-ui.ejemplo.test") && !textoCoex.includes("secreto-ui"),
+      textoCoex.includes(`${texto("mandaba los mensajes a", "enviava as mensagens para")} ${hostAnterior}`) &&
+        !textoCoex.includes("secreto-ui"),
       textoCoex
     );
     const hooksUi = (await api("/api/dev/wa-mock/webhooks")).json ?? {};
@@ -616,21 +621,22 @@ async function enElNavegador() {
         opcionesCoex?.extras?.sessionInfoVersion === "3",
       JSON.stringify(opcionesCoex?.extras)
     );
-    await coex.page.getByText("Funciona junto con la app WhatsApp Business de tu teléfono").waitFor();
+    await coex.page.getByText(texto("Funciona junto con la app WhatsApp Business de tu teléfono", "Funciona junto com o app WhatsApp Business do seu celular")).waitFor();
     ok("la tarjeta del número lo dice", true);
     const cCoex = await conexion();
     ok("guardada en coexistencia", cCoex?.phoneNumberId === PN_COEX_UI && cCoex?.coexistencia === true, JSON.stringify(cCoex));
     const mockCoex = (await api("/api/dev/wa-mock/embedded")).json;
     ok("sin /register", !mockCoex?.registrations?.[PN_COEX_UI]);
     await coex.page.getByRole("button", { name: "Desconectar" }).first().click();
-    await coex.page.getByText("Desconéctalo también en tu teléfono").waitFor();
+    await coex.page.getByText(texto("Desconéctalo también en tu teléfono", "Desconecte o número também no celular")).waitFor();
     ok("«Desconectar» avisa de desconectarlo también en el teléfono", true);
     await coex.ctx.close();
 
     console.log("\n== En el navegador: un número nuevo ==");
     const { page } = await paginaDeAjustes(browser);
-    const boton = page.getByRole("button", { name: "Conectar con Meta" });
+    const boton = page.getByRole("button", { name: texto("Conectar con Meta", "Conectar com a Meta") });
     await boton.waitFor();
+    ok("idioma del documento y SDK", await page.locator("html").getAttribute("lang") === locale && await page.locator(`script[src*="connect.facebook.net/${locale === "pt-BR" ? "pt_BR" : "es_LA"}/"]`).count() === 1);
     ok("la tarjeta y el botón aparecen", await boton.isVisible());
     await page.waitForFunction(() => window.__fb?.init !== null && window.__fb?.init !== undefined);
     const init = await page.evaluate(() => window.__fb.init);
