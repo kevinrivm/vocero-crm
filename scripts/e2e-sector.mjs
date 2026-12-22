@@ -87,6 +87,7 @@ try {
   await page.unroute("**/api/agent/profile");
 
   const pt = await browser.newContext({ locale: "pt-BR", viewport: { width: 360, height: 780 }, storageState: await ctx.storageState() });
+  await pt.addCookies([{ name: "vocero-locale", value: "pt-BR", url: BASE }]);
   const movil = await pt.newPage();
   await abrir(movil);
   const tarjeta = await movil.locator("#agent-sector").locator("xpath=ancestor::div[contains(@class,'lg:col-span-2')]").innerText();
