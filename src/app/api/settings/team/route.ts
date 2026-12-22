@@ -20,7 +20,9 @@ export const GET = withAuth(async (session) => {
     })
     .from(schema.member)
     .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
-    .where(scoped(schema.member.organizationId, session.organizationId));
+    .where(scoped(schema.member.organizationId, session.organizationId))
+    // Sin orden fijo, cambiar un rol movería a la persona de lugar en la lista.
+    .orderBy(schema.member.createdAt, schema.member.id);
   return Response.json({
     members: members.map((m) => ({
       id: m.id,

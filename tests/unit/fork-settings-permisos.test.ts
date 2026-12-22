@@ -23,6 +23,7 @@ const CON_CHEQUEO_INTERNO: Record<string, string> = {
   "whatsapp/embedded/app/route.ts PUT|DELETE": "canConfigure(session.role)",
   "webhook/eventos/route.ts POST": "canConfigure(session.role)",
   "team/route.ts POST": 'session.role !== "owner"',
+  "team/[id]/route.ts PATCH": 'session.role !== "owner"',
 };
 
 /** GET que exponen secretos y por eso también exigen configurar. */

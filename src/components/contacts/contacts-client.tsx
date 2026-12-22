@@ -32,7 +32,7 @@ import { ImportContactsDialog } from "./import-contacts-dialog";
 import { NewContactDialog } from "./new-contact-dialog";
 import { StartConversation } from "./start-conversation";
 
-export function ContactsClient() {
+export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const { t: tr } = useI18n();
 
   const router = useRouter();
@@ -103,9 +103,11 @@ export function ContactsClient() {
           <Button size="sm" onClick={() => setCreando(true)}>
             <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
             {tr("Nuevo contacto")}</Button>
-          <Button size="sm" variant="secondary" onClick={() => setImportando(true)}>
-            <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            {tr("Importar")}</Button>
+          {puedeConfigurar && (
+            <Button size="sm" variant="secondary" onClick={() => setImportando(true)}>
+              <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+              {tr("Importar")}</Button>
+          )}
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">

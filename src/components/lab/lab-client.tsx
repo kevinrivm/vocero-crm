@@ -62,7 +62,7 @@ const TIPO_LABELS: Record<Hallazgo["tipo"], string> = {
   tono: "Tono",
 };
 
-export function LabClient() {
+export function LabClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const { t: tr } = useI18n();
 
   const [runs, setRuns] = useState<Run[]>([]);
@@ -143,7 +143,13 @@ export function LabClient() {
   if (!aiConfigured && brainConnected) {
     return (
       <div className="flex h-full flex-col">
-        <Header running={false} launching={false} onLaunch={() => {}} disabled />
+        <Header
+          running={false}
+          launching={false}
+          onLaunch={() => {}}
+          disabled
+          puedeConfigurar={puedeConfigurar}
+        />
         <div className="m-4 rounded-lg border border-brand-soft bg-brand-tint p-6 text-center sm:m-6 sm:p-8">
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
           <p className="font-medium">
@@ -170,6 +176,7 @@ export function LabClient() {
         launching={launching}
         onLaunch={() => void launch()}
         disabled={!brainConnected}
+        puedeConfigurar={puedeConfigurar}
       />
       {error && <p className="px-4 pt-3 text-sm text-destructive sm:px-6">{systemText(tr.locale, error)}</p>}
 
@@ -221,7 +228,11 @@ export function LabClient() {
           onSelect={setSelectedRunId}
         />
         {detail ? (
-          <Report detail={detail} onApplied={() => void refetchDetail(detail.run.id)} />
+          <Report
+            detail={detail}
+            puedeConfigurar={puedeConfigurar}
+            onApplied={() => void refetchDetail(detail.run.id)}
+          />
         ) : (
           <EmptyState
             icon={FlaskConical}
@@ -230,7 +241,9 @@ export function LabClient() {
             description={
               runs.length === 0
                 ? brainConnected
-                  ? tr("Corre tu primera evaluación: 6 clientes simulados conversarán con tu agente y un juez calificará cada conversación.")
+                  ? puedeConfigurar
+                    ? tr("Corre tu primera evaluación: 6 clientes simulados conversarán con tu agente y un juez calificará cada conversación.")
+                    : tr("Las evaluaciones las corre el propietario o un administrador. Aquí verás sus reportes.")
                   : tr("Cuando conectes tu agente, aquí aparecerán sus evaluaciones.")
                 : tr("Abre una corrida del historial para ver su reporte.")
             }
@@ -246,11 +259,14 @@ function Header({
   launching,
   onLaunch,
   disabled,
+  puedeConfigurar,
 }: {
   running: boolean;
   launching: boolean;
   onLaunch: () => void;
   disabled: boolean;
+  /** Correr gasta saldo de IA: solo quien configura. Los reportes los ve todo el equipo. */
+  puedeConfigurar: boolean;
 }) {
   const { t: tr } = useI18n();
 
@@ -262,10 +278,12 @@ function Header({
         <p className="text-xs text-muted-foreground">
           {tr("Sandbox interno — no envía mensajes reales")}</p>
       </div>
-      <Button onClick={onLaunch} disabled={disabled || running || launching}>
-        <Play className="h-4 w-4" />
-        {running ? tr("Corrida en curso…") : tr("Correr evaluación")}
-      </Button>
+      {puedeConfigurar && (
+        <Button onClick={onLaunch} disabled={disabled || running || launching}>
+          <Play className="h-4 w-4" />
+          {running ? tr("Corrida en curso…") : tr("Correr evaluación")}
+        </Button>
+      )}
     </header>
   );
 }
@@ -340,9 +358,11 @@ function ScoreBadge({ run }: { run: Run }) {
 
 function Report({
   detail,
+  puedeConfigurar,
   onApplied,
 }: {
   detail: { run: Run; cases: Case[] };
+  puedeConfigurar: boolean;
   onApplied: () => void;
 }) {
   const { t: tr } = useI18n();
@@ -392,13 +412,26 @@ function Report({
       </Card>
 
       {cases.map((c) => (
-        <CaseCard key={c.id} testCase={c} onApplied={onApplied} />
+        <CaseCard
+          key={c.id}
+          testCase={c}
+          puedeConfigurar={puedeConfigurar}
+          onApplied={onApplied}
+        />
       ))}
     </div>
   );
 }
 
-function CaseCard({ testCase, onApplied }: { testCase: Case; onApplied: () => void }) {
+function CaseCard({
+  testCase,
+  puedeConfigurar,
+  onApplied,
+}: {
+  testCase: Case;
+  puedeConfigurar: boolean;
+  onApplied: () => void;
+}) {
   const { t: tr } = useI18n();
 
   const [open, setOpen] = useState(false);
@@ -440,7 +473,14 @@ function CaseCard({ testCase, onApplied }: { testCase: Case; onApplied: () => vo
       {open && (
         <CardContent className="space-y-3">
           {c.hallazgos.map((h, i) => (
-            <HallazgoCard key={i} hallazgo={h} caseId={c.id} index={i} onApplied={onApplied} />
+            <HallazgoCard
+              key={i}
+              hallazgo={h}
+              caseId={c.id}
+              index={i}
+              puedeConfigurar={puedeConfigurar}
+              onApplied={onApplied}
+            />
           ))}
           <div className="rounded-md border bg-background p-3">
             <p className="mb-2 kicker">
@@ -479,11 +519,14 @@ function HallazgoCard({
   hallazgo,
   caseId,
   index,
+  puedeConfigurar,
   onApplied,
 }: {
   hallazgo: Hallazgo;
   caseId: string;
   index: number;
+  /** Aplicar una sugerencia escribe en el conocimiento: solo quien configura. */
+  puedeConfigurar: boolean;
   onApplied: () => void;
 }) {
   const { t: tr } = useI18n();
@@ -513,7 +556,7 @@ function HallazgoCard({
     <div className="rounded-md border border-warning-soft bg-warning-tint p-3">
       <div className="flex items-center justify-between">
         <Badge variant="warning">{TIPO_LABELS[hallazgo.tipo]}</Badge>
-        {hallazgo.sugerencia && !applied && !editing && (
+        {puedeConfigurar && hallazgo.sugerencia && !applied && !editing && (
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
             {tr("Agregar al conocimiento")}</Button>
         )}

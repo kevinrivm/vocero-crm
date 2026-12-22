@@ -3,6 +3,7 @@
 import { systemText } from "@/lib/i18n";
 
 import { useI18n } from "@/components/i18n-provider";
+import { SoloLectura } from "@/components/solo-lectura";
 
 import { useCallback, useEffect, useState } from "react";
 import { useCargar } from "@/components/use-cargar";
@@ -173,12 +174,12 @@ export function AgentClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
               interruptor bloqueado dejaría al dueño sin forma de callarlo. */}
           <Switch
             checked={profile.enabled}
-            disabled={switchDisabled}
+            disabled={switchDisabled || !puedeConfigurar}
             label={tr("Agente encendido")}
             onCheckedChange={(enabled) => void saveProfile({ enabled })}
           />
         </div>
-        {(switchError || switchDisabled) && (
+        {(switchError || (switchDisabled && puedeConfigurar)) && (
           <p
             role={switchError ? "alert" : undefined}
             className={
@@ -191,6 +192,8 @@ export function AgentClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
           </p>
         )}
       </header>
+
+      {!puedeConfigurar && <SoloLectura className="mx-4 mt-4 sm:mx-6 sm:mt-6" />}
 
       {brain && (
         <div className="mx-4 mt-4 sm:mx-6 sm:mt-6">
@@ -220,11 +223,21 @@ export function AgentClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
         <RolSection
           profile={profile}
           agendaEnabled={agendaEnabled}
+          puedeConfigurar={puedeConfigurar}
           onTools={(tools) => void saveProfile({ tools })}
           onPreset={() => void cargarPreset()}
         />
-        <ProfileSection profile={profile} onSave={saveProfile} />
-        <KbSection entries={entries} kbSize={kbSize} onChanged={() => void refetch()} />
+        <ProfileSection
+          profile={profile}
+          puedeConfigurar={puedeConfigurar}
+          onSave={saveProfile}
+        />
+        <KbSection
+          entries={entries}
+          kbSize={kbSize}
+          puedeConfigurar={puedeConfigurar}
+          onChanged={() => void refetch()}
+        />
         <AutomatizacionesPanel puedeConfigurar={puedeConfigurar} />
       </div>
     </div>
@@ -238,11 +251,13 @@ export function AgentClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
 function RolSection({
   profile,
   agendaEnabled,
+  puedeConfigurar,
   onTools,
   onPreset,
 }: {
   profile: Profile;
   agendaEnabled: boolean;
+  puedeConfigurar: boolean;
   onTools: (tools: ClaveHerramienta[]) => void;
   onPreset: () => void;
 }) {
@@ -268,9 +283,11 @@ function RolSection({
             </CardTitle>
             <CardDescription>{systemText(tr.locale, rol.descripcion)}</CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={onPreset}>
-            {tr("Cargar el rol {v0}", { v0: systemText(tr.locale, rol.etiqueta) })}
-          </Button>
+          {puedeConfigurar && (
+            <Button variant="outline" size="sm" onClick={onPreset}>
+              {tr("Cargar el rol {v0}", { v0: systemText(tr.locale, rol.etiqueta) })}
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -283,7 +300,7 @@ function RolSection({
               </div>
               <Switch
                 checked={h.fija ? true : encendida(h.clave)}
-                disabled={h.fija === true}
+                disabled={h.fija === true || !puedeConfigurar}
                 label={systemText(tr.locale, h.etiqueta)}
                 onCheckedChange={(on) => cambiar(h.clave, on)}
               />
@@ -299,9 +316,11 @@ function RolSection({
 
 function ProfileSection({
   profile,
+  puedeConfigurar,
   onSave,
 }: {
   profile: Profile;
+  puedeConfigurar: boolean;
   onSave: (patch: Partial<Profile>) => Promise<boolean>;
 }) {
   const { t: tr } = useI18n();
@@ -321,104 +340,108 @@ function ProfileSection({
         <CardDescription>
           {tr("Cómo se presenta y actúa el agente al responder a tus clientes.")}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-name">{tr("Nombre del agente")}</Label>
-          <Input
-            id="agent-name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-tone">{tr("Tono")}</Label>
-          <Input
-            id="agent-tone"
-            placeholder={tr("p. ej. cercano y directo, con usted")}
-            value={form.tone ?? ""}
-            onChange={(e) => setForm({ ...form, tone: e.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-instructions">{tr("Instrucciones")}</Label>
-          <Textarea
-            id="agent-instructions"
-            rows={5}
-            placeholder={tr("Qué debe y no debe hacer el agente…")}
-            value={form.instructions ?? ""}
-            onChange={(e) => setForm({ ...form, instructions: e.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-escalation">{tr("Reglas de escalado")}</Label>
-          <Textarea
-            id="agent-escalation"
-            rows={3}
-            placeholder={tr("Cuándo pasar la conversación a un humano…")}
-            value={form.escalationRules ?? ""}
-            onChange={(e) => setForm({ ...form, escalationRules: e.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-greeting">{tr("Saludo")}</Label>
-          <Input
-            id="agent-greeting"
-            placeholder={tr("Saludo para conversaciones nuevas")}
-            value={form.greeting ?? ""}
-            onChange={(e) => setForm({ ...form, greeting: e.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-reactivate">Cuándo vuelve la IA</Label>
-          <p className="text-[12px] text-text-3">
-            Cuando tu equipo contesta o el agente pasa la conversación a una persona, la IA se
-            pausa en ese chat. Si el cliente vuelve a escribir y nadie del equipo le ha escrito en
-            estas horas, la IA retoma sola.
-          </p>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span>Devolver la conversación a la IA si el equipo no escribe en</span>
+      <CardContent>
+        <fieldset disabled={!puedeConfigurar} className="min-w-0 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-name">{tr("Nombre del agente")}</Label>
             <Input
-              id="agent-reactivate"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={720}
-              className="h-8 w-20"
-              placeholder="—"
-              value={form.reactivateAfterHours ?? ""}
-              onChange={(e) => {
-                const v = e.target.value.trim();
-                const n = Number(v);
-                setForm({
-                  ...form,
-                  reactivateAfterHours: v === "" || !Number.isFinite(n) ? null : Math.trunc(n),
+              id="agent-name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-tone">{tr("Tono")}</Label>
+            <Input
+              id="agent-tone"
+              placeholder={tr("p. ej. cercano y directo, con usted")}
+              value={form.tone ?? ""}
+              onChange={(e) => setForm({ ...form, tone: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-instructions">{tr("Instrucciones")}</Label>
+            <Textarea
+              id="agent-instructions"
+              rows={5}
+              placeholder={tr("Qué debe y no debe hacer el agente…")}
+              value={form.instructions ?? ""}
+              onChange={(e) => setForm({ ...form, instructions: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-escalation">{tr("Reglas de escalado")}</Label>
+            <Textarea
+              id="agent-escalation"
+              rows={3}
+              placeholder={tr("Cuándo pasar la conversación a un humano…")}
+              value={form.escalationRules ?? ""}
+              onChange={(e) => setForm({ ...form, escalationRules: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-greeting">{tr("Saludo")}</Label>
+            <Input
+              id="agent-greeting"
+              placeholder={tr("Saludo para conversaciones nuevas")}
+              value={form.greeting ?? ""}
+              onChange={(e) => setForm({ ...form, greeting: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-reactivate">Cuándo vuelve la IA</Label>
+            <p className="text-[12px] text-text-3">
+              Cuando tu equipo contesta o el agente pasa la conversación a una persona, la IA se
+              pausa en ese chat. Si el cliente vuelve a escribir y nadie del equipo le ha escrito en
+              estas horas, la IA retoma sola.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>Devolver la conversación a la IA si el equipo no escribe en</span>
+              <Input
+                id="agent-reactivate"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={720}
+                className="h-8 w-20"
+                placeholder="—"
+                value={form.reactivateAfterHours ?? ""}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  const n = Number(v);
+                  setForm({
+                    ...form,
+                    reactivateAfterHours: v === "" || !Number.isFinite(n) ? null : Math.trunc(n),
+                  });
+                }}
+              />
+              <span>horas</span>
+            </div>
+            <p className="text-[12px] text-text-3">
+              Vacío = nunca: la conversación sigue con tu equipo hasta que reactives la IA a mano.
+            </p>
+          </div>
+          {puedeConfigurar && (
+            <Button
+              onClick={() => {
+                // 034 — Solo lo de esta tarjeta: el formulario guarda una copia
+                // del perfil de cuando se abrió, y mandarla entera pisaría las
+                // herramientas cambiadas después en la tarjeta del rol.
+                const { name, tone, instructions, escalationRules, greeting, reactivateAfterHours } =
+                  form;
+                void onSave({
+                  name,
+                  tone,
+                  instructions,
+                  escalationRules,
+                  greeting,
+                  reactivateAfterHours,
                 });
               }}
-            />
-            <span>horas</span>
-          </div>
-          <p className="text-[12px] text-text-3">
-            Vacío = nunca: la conversación sigue con tu equipo hasta que reactives la IA a mano.
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            // 034 — Solo lo de esta tarjeta: el formulario guarda una copia
-            // del perfil de cuando se abrió, y mandarla entera pisaría las
-            // herramientas cambiadas después en la tarjeta del rol.
-            const { name, tone, instructions, escalationRules, greeting, reactivateAfterHours } =
-              form;
-            void onSave({
-              name,
-              tone,
-              instructions,
-              escalationRules,
-              greeting,
-              reactivateAfterHours,
-            });
-          }}
-        >
-          {tr("Guardar comportamiento")}</Button>
+            >
+              {tr("Guardar comportamiento")}</Button>
+          )}
+        </fieldset>
       </CardContent>
     </Card>
   );
@@ -427,10 +450,12 @@ function ProfileSection({
 function KbSection({
   entries,
   kbSize,
+  puedeConfigurar,
   onChanged,
 }: {
   entries: KbEntry[];
   kbSize: { chars: number; warnAt: number; warning: boolean } | null;
+  puedeConfigurar: boolean;
   onChanged: () => void;
 }) {
   const { t: tr } = useI18n();
@@ -487,38 +512,42 @@ function KbSection({
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="space-y-2 rounded-md border p-3">
-          <p className="text-sm font-medium">{tr("Nueva pregunta / respuesta")}</p>
-          <Input
-            placeholder={tr("Pregunta (p. ej. ¿Hacen envíos?)")}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-          />
-          <Textarea
-            placeholder={tr("Respuesta")}
-            rows={2}
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-          />
-          <Button
-            size="sm"
-            onClick={() => void addQa()}
-            disabled={!question.trim() || !answer.trim()}
-          >
-            <Plus className="h-4 w-4" /> {tr(" Agregar P/R")}</Button>
-        </div>
+        {puedeConfigurar && (
+          <>
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-sm font-medium">{tr("Nueva pregunta / respuesta")}</p>
+              <Input
+                placeholder={tr("Pregunta (p. ej. ¿Hacen envíos?)")}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+              />
+              <Textarea
+                placeholder={tr("Respuesta")}
+                rows={2}
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+              />
+              <Button
+                size="sm"
+                onClick={() => void addQa()}
+                disabled={!question.trim() || !answer.trim()}
+              >
+                <Plus className="h-4 w-4" /> {tr(" Agregar P/R")}</Button>
+            </div>
 
-        <div className="space-y-2 rounded-md border p-3">
-          <p className="text-sm font-medium">{tr("Nuevo bloque de texto libre")}</p>
-          <Textarea
-            placeholder={tr("Horarios, direcciones, políticas…")}
-            rows={3}
-            value={block}
-            onChange={(e) => setBlock(e.target.value)}
-          />
-          <Button size="sm" onClick={() => void addBlock()} disabled={!block.trim()}>
-            <Plus className="h-4 w-4" /> {tr(" Agregar bloque")}</Button>
-        </div>
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-sm font-medium">{tr("Nuevo bloque de texto libre")}</p>
+              <Textarea
+                placeholder={tr("Horarios, direcciones, políticas…")}
+                rows={3}
+                value={block}
+                onChange={(e) => setBlock(e.target.value)}
+              />
+              <Button size="sm" onClick={() => void addBlock()} disabled={!block.trim()}>
+                <Plus className="h-4 w-4" /> {tr(" Agregar bloque")}</Button>
+            </div>
+          </>
+        )}
 
         <ul className="space-y-2">
           {entries.map((e) => (
@@ -533,19 +562,23 @@ function KbSection({
                   <p className="whitespace-pre-wrap text-muted-foreground">{e.content}</p>
                 )}
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={tr("Eliminar entrada")}
-                onClick={() => void remove(e.id)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              {puedeConfigurar && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={tr("Eliminar entrada")}
+                  onClick={() => void remove(e.id)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </li>
           ))}
           {entries.length === 0 && (
             <p className="py-2 text-center text-xs text-muted-foreground">
-              {tr("Sin entradas todavía: agrega lo que el agente debe saber.")}</p>
+              {puedeConfigurar
+                ? tr("Sin entradas todavía: agrega lo que el agente debe saber.")
+                : tr("Sin entradas todavía.")}</p>
           )}
         </ul>
       </CardContent>

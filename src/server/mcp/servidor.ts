@@ -212,7 +212,7 @@ export async function responderMcp(req: Request): Promise<Response> {
     }
     return auth;
   }
-  const { llave } = auth;
+  const { llave, ctx } = auth;
 
   let cuerpo: unknown;
   try {
@@ -236,7 +236,9 @@ export async function responderMcp(req: Request): Promise<Response> {
   const respuestas = [];
   for (const m of mensajes) {
     try {
-      const r = await atender(req, llave.scopes, m);
+      // Lo que la persona puede HOY, no lo que la llave pidió al crearse: si la
+      // bajaron a miembro, ya no se le ofrecen las herramientas de configurar.
+      const r = await atender(req, ctx.capabilities, m);
       if (r) respuestas.push(r);
     } catch (err) {
       console.error("[mcp] error no controlado:", err);
