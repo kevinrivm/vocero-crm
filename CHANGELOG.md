@@ -5,6 +5,45 @@ sigue el SemVer del [README](README.md#versiones): una menor trae funciones
 nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
 imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
+## 2.17.0 — 2026-12-22
+
+Configurar el CRM ya es solo del propietario y de los administradores, y el
+propietario por fin puede nombrarlos desde Ajustes → Equipo.
+
+**Antes de actualizar:** si alguien con rol de miembro cambia el agente, el
+conocimiento, las etapas, el horario de la agenda o las plantillas, corre el
+Laboratorio o importa contactos, dejará de poder hacerlo. Después de
+actualizar, el propietario entra a Ajustes → Equipo y toca «Hacer
+administrador» junto a esa persona.
+
+**Para actualizar:** redespliega con la etiqueta `2.17.0`. Sin migraciones ni
+variables nuevas.
+
+### Nuevo
+
+- **Nombrar y quitar administradores** (#248). Ajustes → Equipo enseña el rol
+  de cada persona, y el propietario lo cambia con un botón. Vale de inmediato,
+  sin volver a iniciar sesión; quien tenga Vocero abierto recarga la página
+  para ver los botones. El rol de propietario no se da ni se quita.
+- **Qué puede un administrador:** configurar el agente, el conocimiento,
+  WhatsApp, la IA, la agenda, las etapas, las plantillas y las
+  automatizaciones. La marca, Instagram, Messenger, TikTok y el equipo siguen
+  siendo solo del propietario. Las notas de la 2.15.0 hablaban de «los canales»
+  en general: para un administrador es solo WhatsApp.
+
+### Seguridad
+
+- **Un miembro ya no cambia la configuración**, ni desde la pantalla ni por la
+  API. Tampoco carga los datos de demostración. Sigue atendiendo la Bandeja,
+  dando de alta contactos, moviendo tratos y agendando citas.
+- **Se cerraron las rutas de equipo que trae la librería de inicio de sesión**
+  (`/api/auth/organization/*`). Por ahí, cualquier miembro podía crear otra
+  organización en la misma instalación y quedar como su propietario. Vocero no
+  usa esas rutas.
+- **Quitar el rol también vale para las llaves:** las llaves de API y las apps
+  de esa persona dejan de configurar, y el MCP ya no le ofrece esas
+  herramientas.
+
 ## 2.16.0 — 2026-12-22
 
 La IA ya puede retomar sola a quien dejó de contestar: el cliente dice «te pago
