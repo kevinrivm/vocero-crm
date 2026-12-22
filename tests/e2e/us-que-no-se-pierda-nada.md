@@ -22,7 +22,8 @@ node --env-file=<env> scripts/e2e-que-no-se-pierda-nada.mjs
 
 ## Instagram por Meta directo
 
-1. Conectar con `token-ig-<IG_ID>` (el wa-mock contesta `/me` con ese id).
+1. Intentar conectar con el `id` de la app y comprobar `422 id_mismatch`.
+   Conectar con `token-ig-<IG_ID>` y el `user_id` profesional del wa-mock.
 2. Un mensaje con texto y **tres fotos** → cuatro mensajes en orden (texto,
    imagen, imagen, imagen); cada foto pasa a «disponible», `/api/media/{id}`
    la sirve, y la URL firmada no aparece en la API de la bandeja.
