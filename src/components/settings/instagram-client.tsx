@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Copy, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -90,9 +91,7 @@ export function InstagramClient() {
     setLoaded(true);
   }, []);
 
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
+  useCargar(refetch);
 
   async function saveMeta() {
     setSaving(true);

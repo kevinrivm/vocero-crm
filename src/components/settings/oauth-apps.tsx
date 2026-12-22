@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
 import { Copy, PlugZap, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,9 +43,7 @@ export function OAuthApps({ origen }: { origen: string }) {
     setApps(((await res.json()) as { apps: App[] }).apps);
   }, []);
 
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
+  useCargar(cargar);
 
   async function desconectar(a: App) {
     if (!window.confirm(`¿Desconectar «${a.clientName}»? Dejará de tener acceso de inmediato.`)) return;

@@ -1,0 +1,1 @@
+ALTER TABLE "meta_credentials" ADD COLUMN IF NOT EXISTS "coexistence" boolean DEFAULT false NOT NULL;

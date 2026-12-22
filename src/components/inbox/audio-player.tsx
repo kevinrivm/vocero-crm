@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEnCliente } from "@/components/use-navegador";
 import { Loader2, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,16 @@ type Analisis = { barras: number[]; duracion: number | null };
 const analizados = new Map<string, Analisis>();
 /** Solo suena un audio a la vez, como en WhatsApp. */
 let sonando: HTMLAudioElement | null = null;
+// El componente no toca `sonando` ni el elemento: pasa por aquí
+// (react-hooks/immutability).
+function tomarTurno(audio: HTMLAudioElement, velocidad: number): void {
+  if (sonando && sonando !== audio) sonando.pause();
+  sonando = audio;
+  audio.playbackRate = velocidad;
+}
+function soltarTurno(audio: HTMLAudioElement): void {
+  if (sonando === audio) sonando = null;
+}
 
 function velocidadGuardada(): Velocidad {
   try {
@@ -115,9 +126,11 @@ export function AudioPlayer({ src, className }: { src: string; className?: strin
   const [actual, setActual] = useState(0);
   const [reproduciendo, setReproduciendo] = useState(false);
   const [tocado, setTocado] = useState(false);
-  const [velocidad, setVelocidad] = useState<Velocidad>(1);
+  const enCliente = useEnCliente();
+  const velocidadAlMontar = useMemo(() => (enCliente ? velocidadGuardada() : 1), [enCliente]);
+  const [velocidadElegida, setVelocidad] = useState<Velocidad | null>(null);
+  const velocidad = velocidadElegida ?? velocidadAlMontar;
 
-  useEffect(() => setVelocidad(velocidadGuardada()), []);
 
   /** Descarga, analiza y deja listo el `<audio>`. Una sola vez. */
   const cargar = useCallback((): Promise<HTMLAudioElement | null> => {
@@ -191,7 +204,7 @@ export function AudioPlayer({ src, className }: { src: string; className?: strin
       const audio = audioRef.current;
       if (audio) {
         audio.pause();
-        if (sonando === audio) sonando = null;
+        soltarTurno(audio);
       }
       if (urlLocal.current) URL.revokeObjectURL(urlLocal.current);
     },
@@ -218,9 +231,7 @@ export function AudioPlayer({ src, className }: { src: string; className?: strin
       audio.pause();
       return;
     }
-    if (sonando && sonando !== audio) sonando.pause();
-    sonando = audio;
-    audio.playbackRate = velocidad;
+    tomarTurno(audio, velocidad);
     setTocado(true);
     try {
       await audio.play();

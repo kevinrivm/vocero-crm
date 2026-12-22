@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
 import {
   cookieDeAvisoEsperando,
   esperasDe,
@@ -40,10 +40,9 @@ export function guardarAvisoEsperando(a: AvisoEsperandoDto): void {
 }
 
 export function useCambiosDeAjuste(alCambiar: (a: AvisoEsperandoDto) => void): void {
-  const ref = useRef(alCambiar);
-  ref.current = alCambiar;
+  const avisar = useEffectEvent(alCambiar);
   useEffect(() => {
-    const oir = (e: Event) => ref.current((e as CustomEvent<AvisoEsperandoDto>).detail);
+    const oir = (e: Event) => avisar((e as CustomEvent<AvisoEsperandoDto>).detail);
     window.addEventListener(EVENTO_AJUSTE, oir);
     return () => window.removeEventListener(EVENTO_AJUSTE, oir);
   }, []);
