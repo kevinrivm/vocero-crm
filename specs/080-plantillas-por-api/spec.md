@@ -4,8 +4,8 @@
 
 **Created**: 2026-11-26
 
-**Status**: Implementada; unitarias en `tests/unit/plantillas-send.test.ts`.
-Falta el arnés E2E.
+**Status**: Implementada; unitarias en `tests/unit/plantillas-send.test.ts` y
+arnés E2E en `scripts/e2e-plantillas-api-080.mjs` (`pnpm test:e2e:plantillas-api`).
 
 **Input**: el pendiente que la 069 dejó anotado —«`/templates/send` y
 `/templates/record` para n8n»—, pedido por una instalación real que manda
