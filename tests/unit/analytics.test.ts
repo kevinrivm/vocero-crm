@@ -133,6 +133,78 @@ describe("armarEmbudo", () => {
     expect(pasos.at(-1)!.advanceRate).toBeNull();
   });
 
+  /** `n` leads con el mismo recorrido. */
+  const leads = (n: number, maxOpenPos: number | null, won: number) =>
+    Array.from({ length: n }, () => ({ maxOpenPos, won }));
+  const resumen = (alcanzadas: { maxOpenPos: number | null; won: number }[]) =>
+    armarEmbudo(etapas, alcanzadas).map((p) => [
+      p.name,
+      p.reached,
+      p.advanceRate?.value ?? null,
+      p.advanceRate?.sample ?? null,
+    ]);
+
+  it("los ganados que saltaron etapas cuentan en Ganado, no en la tasa de la última abierta", () => {
+    // 10 leads: 1 pasa por todas y se gana, 3 se quedan en Cotizado, 5 van de
+    // Nuevo directo a Cliente y 1 se queda en Nuevo. De los 4 de Cotizado se
+    // ganó 1 = 25 %; dividir los 6 ganados entre esos 4 daba 150 %.
+    expect(
+      resumen([...leads(1, 2, 1), ...leads(3, 2, 0), ...leads(5, 0, 1), ...leads(1, 0, 0)])
+    ).toEqual([
+      ["Nuevo", 10, 40, 10],
+      ["Interesado", 4, 100, 4],
+      ["Cotizado", 4, 25, 4],
+      ["Cliente", 6, null, null],
+    ]);
+  });
+
+  it("también cuando el error no se notaba por quedar debajo de 100 %", () => {
+    // 4 en Cotizado, 1 ganado; 2 ganados directos. Es 1 de 4, no 3 de 4.
+    const cotizado = armarEmbudo(etapas, [
+      ...leads(1, 2, 1),
+      ...leads(3, 2, 0),
+      ...leads(2, 0, 1),
+    ])[2]!;
+    expect(cotizado.advanceRate).toEqual({ value: 25, sample: 4, reliable: false });
+  });
+
+  it("sin saltos, cada tasa es el conteo siguiente entre el propio", () => {
+    // 20 entran, 10 llegan a Interesado, 5 a Cotizado y 2 se ganan.
+    expect(
+      resumen([...leads(10, 0, 0), ...leads(5, 1, 0), ...leads(3, 2, 0), ...leads(2, 2, 1)])
+    ).toEqual([
+      ["Nuevo", 20, 50, 20],
+      ["Interesado", 10, 50, 10],
+      ["Cotizado", 5, 40, 5],
+      ["Cliente", 2, null, null],
+    ]);
+  });
+
+  it("una etapa a la que nadie llegó no tiene tasa, aunque haya ganados", () => {
+    expect(resumen([...leads(2, 0, 1), ...leads(1, null, 1)])).toEqual([
+      ["Nuevo", 2, 0, 2],
+      ["Interesado", 0, null, 0],
+      ["Cotizado", 0, null, 0],
+      ["Cliente", 3, null, null],
+    ]);
+  });
+
+  it("ninguna tasa sale de 0-100, con cualquier mezcla de recorridos", () => {
+    // Cada recorrido posible (hasta dónde llegó × ganado o no), de 0 a 2 leads.
+    const recorridos = [null, 0, 1, 2].flatMap((pos) => [0, 1].map((won) => ({ pos, won })));
+    const fuera: string[] = [];
+    for (let mezcla = 0; mezcla < 3 ** recorridos.length; mezcla++) {
+      const alcanzadas = recorridos.flatMap(({ pos, won }, i) =>
+        leads(Math.floor(mezcla / 3 ** i) % 3, pos, won)
+      );
+      for (const p of armarEmbudo(etapas, alcanzadas)) {
+        const v = p.advanceRate?.value ?? null;
+        if (v !== null && (v < 0 || v > 100)) fuera.push(`mezcla ${mezcla}, ${p.name}: ${v}`);
+      }
+    }
+    expect(fuera.slice(0, 3)).toEqual([]);
+  });
+
   it("sin etapa ganada configurada, el último paso sigue llamándose Ganado", () => {
     const pasos = armarEmbudo([etapas[0]!], [{ maxOpenPos: 0, won: 1 }]);
     expect(pasos.at(-1)).toMatchObject({ name: "Ganado", kind: "won", reached: 1 });

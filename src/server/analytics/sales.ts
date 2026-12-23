@@ -379,6 +379,10 @@ async function embudoCohorte(
  * Un lead cuenta UNA vez por etapa aunque haya ido y vuelto, y el acumulado
  * solo corre sobre etapas ABIERTAS: si "Perdido" tuviera una posición alta, un
  * trato perdido aparecería como si hubiera pasado por todas.
+ *
+ * Un trato puede ganarse sin pasar por todas las abiertas. Cuenta en Ganado,
+ * pero no en la tasa de una etapa a la que nunca llegó: la tasa es una parte de
+ * los que llegaron a ella, y así nunca pasa de 100 %.
  */
 export function armarEmbudo(
   etapas: { id: string; name: string; kind: StageKind; position: number }[],
@@ -386,14 +390,14 @@ export function armarEmbudo(
 ): FunnelStepDto[] {
   const abiertas = etapas.filter((s) => s.kind === "open");
   const ganada = etapas.find((s) => s.kind === "won");
+  const llegaronA = (position: number) =>
+    alcanzadas.filter((a) => a.maxOpenPos !== null && Number(a.maxOpenPos) >= position);
 
   const pasos: FunnelStepDto[] = abiertas.map((s) => ({
     stageId: s.id,
     name: s.name,
     kind: s.kind,
-    reached: alcanzadas.filter(
-      (a) => a.maxOpenPos !== null && Number(a.maxOpenPos) >= s.position
-    ).length,
+    reached: llegaronA(s.position).length,
     advanceRate: null,
   }));
 
@@ -406,7 +410,12 @@ export function armarEmbudo(
   });
 
   for (let i = 0; i < pasos.length - 1; i++) {
-    pasos[i]!.advanceRate = rate(pasos[i + 1]!.reached, pasos[i]!.reached);
+    const siguiente = pasos[i + 1]!;
+    const pasaron =
+      siguiente.kind === "won"
+        ? llegaronA(abiertas[i]!.position).filter((a) => a.won === 1).length
+        : siguiente.reached;
+    pasos[i]!.advanceRate = rate(pasaron, pasos[i]!.reached);
   }
   return pasos;
 }
