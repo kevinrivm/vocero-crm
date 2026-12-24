@@ -6,6 +6,7 @@ import { iniciarWorker, tanda } from "@/server/dispatch/worker";
 import { iniciarRedDeSeguridad } from "@/server/dispatch/red-de-seguridad";
 import { cifrarSecretosEnClaro } from "@/server/zernio/secreto-guardado";
 import { startAutomatizacionesWorker } from "@/server/automatizaciones/motor";
+import { startAvisosEquipoWorker } from "@/server/avisos-equipo/motor";
 import { barrido, iniciarBarrido } from "@/server/webhooks/worker";
 
 /**
@@ -135,4 +136,9 @@ export function resumeWebhooks(): void {
  */
 export function resumeAutomatizaciones(): void {
   startAutomatizacionesWorker();
+}
+
+/** 086 — Los avisos al equipo. No arranca nada con `AVISOS_EQUIPO` apagada. */
+export function resumeAvisosEquipo(): void {
+  startAvisosEquipoWorker();
 }

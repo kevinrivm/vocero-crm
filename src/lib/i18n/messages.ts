@@ -1,3 +1,4 @@
+import { es as avisosEquipoEs, ptBR as avisosEquipoPt } from "./catalogs/avisos-equipo";
 import { es as automatizacionesEs, ptBR as automatizacionesPt } from "./catalogs/automatizaciones";
 import { es as mainEs, ptBR as mainPt } from "./catalogs/main-2-15";
 import { es as upgradeEs, ptBR as upgradePt } from "./catalogs/upgrade";
@@ -15,8 +16,8 @@ import { es as es6, ptBR as pt6 } from "./catalogs/lab";
 import { es as es7, ptBR as pt7 } from "./catalogs/onboarding";
 import { es as es8, ptBR as pt8 } from "./catalogs/pipeline";
 import { es as es9, ptBR as pt9 } from "./catalogs/results";
-export const es = {...permisosEs,...automatizacionesEs,...upgradeEs,...mainEs,...whatsappUpgradeEs,...extraEs,...es0,...es1,...es2,...es3,...es4,...es5,...es6,...es7,...es8,...es9} as const;
+export const es = {...avisosEquipoEs,...permisosEs,...automatizacionesEs,...upgradeEs,...mainEs,...whatsappUpgradeEs,...extraEs,...es0,...es1,...es2,...es3,...es4,...es5,...es6,...es7,...es8,...es9} as const;
 export type MessageKey = keyof typeof es;
-export const ptBR: Record<MessageKey, string> = {...permisosPt,...automatizacionesPt,...upgradePt,...mainPt,...whatsappUpgradePt,...extraPt,...pt0,...pt1,...pt2,...pt3,...pt4,...pt5,...pt6,...pt7,...pt8,...pt9};
+export const ptBR: Record<MessageKey, string> = {...avisosEquipoPt,...permisosPt,...automatizacionesPt,...upgradePt,...mainPt,...whatsappUpgradePt,...extraPt,...pt0,...pt1,...pt2,...pt3,...pt4,...pt5,...pt6,...pt7,...pt8,...pt9};
 
 export const catalogs: Record<Locale, Readonly<Record<MessageKey, string>>> = { es, "pt-BR": ptBR };

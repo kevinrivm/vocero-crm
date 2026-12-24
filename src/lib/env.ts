@@ -46,6 +46,9 @@ export const envSchema = z.object({
   // 085: seguimientos automatizados. Apagada por defecto: sin ella no arranca
   // el motor, no hay pantalla y sus rutas responden 404. Ej.: AUTOMATIZACIONES=on
   AUTOMATIZACIONES: z.string().optional(),
+  // 086 — Avisos al equipo por WhatsApp. Apagada no hay barrido ni pantalla y
+  // sus rutas responden 404. Ej.: AVISOS_EQUIPO=on
+  AVISOS_EQUIPO: z.string().optional(),
   // 069: API publica v1 (/api/v1/*), su MCP y el OAuth para conectarlo desde
   // claude.ai o ChatGPT. Apagada por defecto: sin ella toda esa superficie y
   // Ajustes -> API responden 404. Ej.: API_V1=on

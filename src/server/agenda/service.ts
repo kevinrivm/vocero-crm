@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { labelInTz } from "@/lib/time/slots";
+import { avisarCita } from "@/server/avisos-equipo/registro";
 import { CONNECTOR_META, type ConnectorId } from "@/lib/agenda-connectors";
 import {
   computeAvailability,
@@ -240,6 +241,8 @@ export async function createSessionBooking(input: {
     type: "booking.updated",
     data: { bookingId: delivered.id },
   });
+  // 086 — Solo lo que reserva el agente: lo que agenda una persona ya lo sabe.
+  if (input.source === "ai") await avisarCita(delivered, "cita_nueva", labelInTz(slot.startUtc, settings.timezone));
 
   return {
     booking: delivered,
@@ -415,6 +418,7 @@ export async function rescheduleForConversation(input: {
     now: input.now,
   });
   await clearOffers(input.organizationId, input.conversationId).catch(() => {});
+  await avisarCita({ ...result.booking, conversationId: input.conversationId }, "cita_movida", result.label);
   return result;
 }
 

@@ -226,6 +226,14 @@ conversaciones recientes antes de encenderla. Nunca le escribe a quien pidió qu
 no, ni a un lead cerrado, ni fuera de tu horario, y se cancela sola si el cliente
 contesta antes. Guía: [`docs/automatizaciones.md`](docs/automatizaciones.md).
 
+### 🔔 Avisos al equipo por WhatsApp (opcional, apagado por defecto)
+
+Enciéndelo con `AVISOS_EQUIPO=on` y, cuando un cliente necesita a una persona,
+lleva 15 minutos esperando o el agente agenda una cita, le llega un WhatsApp a
+los números que elijas en Ajustes → Avisos, con el enlace a la conversación. No
+hace falta tener el panel abierto. Va con una plantilla aprobada por Meta, que se
+cobra. Guía: [`docs/avisos-equipo.md`](docs/avisos-equipo.md).
+
 ### 📅 Agenda con huecos reales (opcional, apagada por defecto)
 
 Enciéndela con `AGENDA=on` y el CRM sabe cuándo estás libre: defines tu horario
@@ -844,7 +852,7 @@ curl -s https://crm.tudominio.com/api/health
 ```
 
 `features` dice qué banderas de despliegue están encendidas en esta instancia
-(`AGENDA`, `CHANNELS`, `ATRIBUCION`, `AUTOMATIZACIONES`): es la forma de confirmar que la variable
+(`AGENDA`, `CHANNELS`, `ATRIBUCION`, `AUTOMATIZACIONES`, `AVISOS_EQUIPO`): es la forma de confirmar que la variable
 llegó al contenedor sin iniciar sesión. `mediaWritable` dice si `MEDIA_DIR`
 (el volumen `/data`) se puede escribir; con `false` el CRM sigue respondiendo
 `ok` (funciona sin adjuntos), pero el logo, el icono y los adjuntos no se van

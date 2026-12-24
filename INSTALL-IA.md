@@ -77,7 +77,7 @@ cada uno está en `.env.example`): `META_APP_SECRET`, `META_APP_ID` +
 `META_EMBEDDED_CONFIG_ID` (botón «Conectar con Meta»; panel de Meta en
 [`docs/embedded-signup.md`](docs/embedded-signup.md)), `BOT_API_KEY`,
 `BRAIN_DISPATCH_URL` y `BRAIN_HEALTH_URL` (un cerebro externo como Nea),
-`AGENDA=on`, `ATRIBUCION=on`, `AUTOMATIZACIONES=on` y `CHANNELS`.
+`AGENDA=on`, `ATRIBUCION=on`, `AUTOMATIZACIONES=on`, `AVISOS_EQUIPO=on` y `CHANNELS`.
 
 Vocero no trae agente: sin uno conectado es un CRM de bandeja manual, y eso
 es una instalación válida. Si el usuario quiere que un agente conteste (Nea),
@@ -220,7 +220,7 @@ equivalente):
      DOMAIN=crm.midominio.com
      ```
      Opcionales: `ALLOWED_WA_IDS=521…` (Nea solo le contesta a ese número
-     mientras se prueba), `CHANNELS`, `AGENDA`, `ATRIBUCION`, `AUTOMATIZACIONES` (ver
+     mientras se prueba), `CHANNELS`, `AGENDA`, `ATRIBUCION`, `AUTOMATIZACIONES`, `AVISOS_EQUIPO` (ver
      `.env.example`).
    Si el VPS no tiene Docker, la herramienta lo dice: no reinstales el sistema
    sin preguntar (borra el disco).

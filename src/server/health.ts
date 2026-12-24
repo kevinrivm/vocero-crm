@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { APP_VERSION, resolveCommit } from "@/lib/version";
 import { parseAgendaFlag } from "@/server/agenda/flag";
 import { parseAtribucionFlag } from "@/server/attribution/flag";
+import { parseAvisosEquipoFlag } from "@/server/avisos-equipo/flag";
 import { parseAutomatizacionesFlag } from "@/server/automatizaciones/flag";
 import { parseChannels } from "@/server/channels/enabled";
 import { mediaDirStatus } from "@/server/media-dir";
@@ -52,6 +53,8 @@ export type HealthFeatures = {
   atribucion: boolean;
   /** Seguimientos automáticos (085): bandera `AUTOMATIZACIONES`. */
   automatizaciones: boolean;
+  /** Avisos al equipo por WhatsApp (086): bandera `AVISOS_EQUIPO`. */
+  avisosEquipo: boolean;
   /** 037 — Dónde pidió quien instala guardar los adjuntos: bandera
    *  `MEDIA_STORE`. Si de verdad se puede escribir ahí lo dice `mediaWritable`. */
   media: "disco" | "bucket";
@@ -102,6 +105,7 @@ export function healthFeatures(env: FlagEnv = process.env): HealthFeatures {
     channels: CHANNEL_ORDER.filter((c) => channels.has(c)),
     atribucion: parseAtribucionFlag(env.ATRIBUCION),
     automatizaciones: parseAutomatizacionesFlag(env.AUTOMATIZACIONES),
+    avisosEquipo: parseAvisosEquipoFlag(env.AVISOS_EQUIPO),
     media: env.MEDIA_STORE?.trim().toLowerCase() === "bucket" ? "bucket" : "disco",
   };
 }

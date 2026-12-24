@@ -1869,3 +1869,71 @@ export const scheduledFollowup = pgTable(
     index("scheduled_followup_org_status_due_idx").on(t.organizationId, t.status, t.dueAt),
   ]
 );
+
+/**
+ * 086 — Avisos al equipo por WhatsApp: a qué números, con qué plantilla y de
+ * qué cosas. Una fila por organización. La bandera `AVISOS_EQUIPO` decide si
+ * existe la superficie; la tabla se crea siempre (ADR-001).
+ */
+export const teamAlertSettings = pgTable(
+  "team_alert_settings",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(false),
+    /** Lo anterior a este instante no se avisa: encender no manda el atraso. */
+    enabledAt: timestamp("enabled_at"),
+    /** Con código de país y listos para marcar. */
+    phones: jsonb("phones").$type<string[]>().notNull().default([]),
+    templateId: text("template_id").references(() => template.id, { onDelete: "set null" }),
+    onHandoff: boolean("on_handoff").notNull().default(true),
+    onWaiting: boolean("on_waiting").notNull().default(true),
+    onBooking: boolean("on_booking").notNull().default(true),
+    /** Llevar en el aviso un trozo de lo último que escribió el cliente. */
+    includeExcerpt: boolean("include_excerpt").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("team_alert_settings_org_uq").on(t.organizationId)]
+);
+
+/**
+ * 086 — Un aviso a un número. El índice único es el candado: un hecho avisa
+ * una sola vez a cada quien, aunque el barrido lo vea en varias vueltas. No es
+ * un `message`: no hay conversación con el equipo ni entra a la Bandeja.
+ */
+export const teamAlert = pgTable(
+  "team_alert",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["traspaso", "espera", "cita_nueva", "cita_movida"] }).notNull(),
+    eventKey: text("event_key").notNull(),
+    phone: text("phone").notNull(),
+    /** Los valores de la plantilla, ya resueltos: motivo, cliente y enlace. */
+    params: jsonb("params").$type<string[]>().notNull(),
+    status: text("status", {
+      enum: ["pendiente", "enviando", "enviado", "fallido", "incierto", "omitido"],
+    })
+      .notNull()
+      .default("pendiente"),
+    attempts: integer("attempts").notNull().default(0),
+    waMessageId: text("wa_message_id"),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    sentAt: timestamp("sent_at"),
+  },
+  (t) => [
+    uniqueIndex("team_alert_event_phone_uq").on(t.organizationId, t.eventKey, t.phone),
+    index("team_alert_org_created_idx").on(t.organizationId, t.createdAt),
+    index("team_alert_wa_message_idx").on(t.organizationId, t.waMessageId),
+  ]
+);

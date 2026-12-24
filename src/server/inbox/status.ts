@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { describeSendError } from "@/lib/meta/send-errors";
+import { anotarAvisoRechazado } from "@/server/avisos-equipo/registro";
 import { publish } from "@/server/events/bus";
 import type { WebhookStatus } from "@/server/inbox/webhook";
 
@@ -45,7 +46,14 @@ export async function applyStatusUpdate(
     )
     .limit(1);
   const msg = rows[0];
-  if (!msg) return;
+  if (!msg) {
+    // 086 — Un aviso al equipo no es un `message`: su rechazo se anota aparte.
+    if (next === "failed") {
+      const e = status.errors?.[0];
+      await anotarAvisoRechazado(organizationId, status.id, describeSendError(e?.code, e?.message ?? e?.title));
+    }
+    return;
+  }
   if (!isUpgrade(msg.status, next)) return;
 
   const failure = status.errors?.[0];
