@@ -51,6 +51,7 @@ describe("features: las banderas de despliegue", () => {
       channels: ["whatsapp"],
       atribucion: false,
       automatizaciones: false,
+      avisosEquipo: false,
       media: "disco",
     });
   });
@@ -63,12 +64,14 @@ describe("features: las banderas de despliegue", () => {
         CHANNELS: "messenger, Instagram",
         ATRIBUCION: "1",
         AUTOMATIZACIONES: "on",
+        AVISOS_EQUIPO: "on",
       })
     ).toEqual({
       agenda: true,
       channels: ["whatsapp", "instagram", "messenger"],
       atribucion: true,
       automatizaciones: true,
+      avisosEquipo: true,
       media: "disco",
     });
   });
@@ -78,7 +81,7 @@ describe("features: las banderas de despliegue", () => {
     // `true` y la agenda respondiera 404, el health mentiría.
     expect(
       healthFeatures({ AGENDA: "onn", CHANNELS: "telegram", ATRIBUCION: "off", AUTOMATIZACIONES: "onn" })
-    ).toEqual({ agenda: false, channels: ["whatsapp"], atribucion: false, automatizaciones: false, media: "disco" });
+    ).toEqual({ agenda: false, channels: ["whatsapp"], atribucion: false, automatizaciones: false, avisosEquipo: false, media: "disco" });
   });
 });
 
@@ -139,13 +142,14 @@ describe("GET /api/health", () => {
     process.env.CHANNELS = "instagram";
     delete process.env.ATRIBUCION;
     delete process.env.AUTOMATIZACIONES;
+    delete process.env.AVISOS_EQUIPO;
 
     const res = await GET();
     expect(res.status).toBe(200);
     const cuerpo = await res.json();
     expect(cuerpo).toMatchObject({
       ok: true,
-      features: { agenda: true, channels: ["whatsapp", "instagram"], atribucion: false, automatizaciones: false, media: "disco" },
+      features: { agenda: true, channels: ["whatsapp", "instagram"], atribucion: false, automatizaciones: false, avisosEquipo: false, media: "disco" },
       mediaWritable: true,
     });
     expect(typeof cuerpo.version).toBe("string");

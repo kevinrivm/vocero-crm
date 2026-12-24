@@ -57,6 +57,9 @@ const prefixes = {
   // 085 — seguimientos automatizados
   automation: "au",
   scheduledFollowup: "sf",
+  // 086 — avisos al equipo por WhatsApp
+  teamAlertSettings: "tas",
+  teamAlert: "ta",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

@@ -72,6 +72,7 @@ Banderas de despliegue (apagadas por defecto; su código viaja siempre en `main`
 | `CHANNELS=whatsapp,instagram,messenger,tiktok` | Canales extra: webhooks `/api/webhooks/ig`, `/api/webhooks/messenger` y `/api/webhooks/tiktok`, Ajustes → Estado, Instagram, Messenger y TikTok, credenciales por canal, distintivo en la bandeja (`src/server/channels/enabled.ts`) |
 | `ATRIBUCION=on` | Guardado del `ctwa_clid`, reporte a la Conversions API de Meta, Ajustes → Anuncios y `/api/settings/capi` (`src/server/attribution/flag.ts`). El anuncio de origen se ve siempre, con o sin bandera |
 | `AUTOMATIZACIONES=on` | 085 — Seguimientos automáticos: el barrido de cada minuto, la tarjeta Agente → Automatizaciones, «Programar seguimiento» y «No escribirle» en la Bandeja, `/api/automations`, `/api/followups` y sus gemelas en la API v1 y el MCP (`src/server/automatizaciones/flag.ts`). Guía: `docs/automatizaciones.md` |
+| `AVISOS_EQUIPO=on` | 086 — Avisos al equipo por WhatsApp: el barrido de cada minuto, Ajustes → Avisos y `/api/settings/team-alerts` (`src/server/avisos-equipo/flag.ts`). Guía: `docs/avisos-equipo.md` |
 | `API_V1=on` | 069 — API pública `/api/v1/*` con llaves, el MCP en `/api/v1/mcp`, su OAuth (`/api/oauth/*`, `/oauth/authorize`, `.well-known`) y Ajustes → API y MCP (`src/server/api-v1/flag.ts`). Guía: `docs/api-v1.md` |
 
 Apagada, cada superficie responde 404 (no 403). El despliegue en producción está en el README («Instalación»: Rutas A y B, y «Otras plataformas» con `render.yaml`, `fly.toml` y `railway.toml`) y en `INSTALL-IA.md`; no se repite aquí.

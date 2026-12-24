@@ -51,6 +51,7 @@ es in-process.
 | Los números de Resultados (ventas, agente, origen y anuncios, higiene) | `src/server/analytics/` (un módulo por sección; periodo en la zona del negocio en `period.ts`; exclusión del Laboratorio en `shared.ts`) · contratos y tasas en `src/lib/analytics.ts` · UI en `src/components/results/` · spec [019](specs/019-resultados/spec.md) |
 | La atribución de anuncios y el reporte a Meta | `src/server/attribution/` — el `ctwa_clid`, la CAPI y Ajustes → Anuncios detrás de la bandera `ATRIBUCION` (`flag.ts`) + `src/lib/meta/capi.ts` · guía: [docs/atribucion-capi.md](docs/atribucion-capi.md) |
 | Los seguimientos automáticos («te pago el viernes» → le escribe el viernes) | `src/server/automatizaciones/` — detrás de la bandera `AUTOMATIZACIONES` (`flag.ts`); las reglas que ninguna instrucción salta, en `reglas.ts` · guía: [docs/automatizaciones.md](docs/automatizaciones.md) |
+| Los avisos por WhatsApp al equipo (traspaso, 15 min de espera, citas del agente) | `src/server/avisos-equipo/` — detrás de la bandera `AVISOS_EQUIPO` (`flag.ts`); envía el motor (`motor.ts`), nunca quien detecta · guía: [docs/avisos-equipo.md](docs/avisos-equipo.md) |
 | UI | `src/components/` + `src/app/(app)/` |
 
 Los mocks del entorno de pruebas viven en `src/app/api/dev/` (wa-mock +

@@ -33,9 +33,18 @@ export async function POST(req: Request) {
     .from(schema.message)
     .where(eq(schema.message.waMessageId, body.data.waMessageId))
     .limit(1);
-  if (!rows[0]) return apiError(404, "not_found", "Mensaje no encontrado");
+  // 086 — O desde un aviso al equipo, que no es un mensaje de la Bandeja.
+  const avisos = rows[0]
+    ? []
+    : await db
+        .select({ organizationId: schema.teamAlert.organizationId })
+        .from(schema.teamAlert)
+        .where(eq(schema.teamAlert.waMessageId, body.data.waMessageId))
+        .limit(1);
+  const dueno = rows[0] ?? avisos[0];
+  if (!dueno) return apiError(404, "not_found", "Mensaje no encontrado");
 
-  const creds = await getCredentialsByOrg(rows[0].organizationId);
+  const creds = await getCredentialsByOrg(dueno.organizationId);
   if (!creds) return apiError(409, "not_connected", "Sin número conectado");
 
   const payload = buildStatusPayload({

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 const RAIZ = join(process.cwd(), "src/app/api/settings");
 
 /** Envoltorios que ya exigen poder configurar. */
-const ENVOLTORIOS_SEGUROS = ["withConfigAuth", "withApiSettingsAuth"];
+const ENVOLTORIOS_SEGUROS = ["withConfigAuth", "withApiSettingsAuth", "withAvisosAuth"];
 
 /**
  * Handlers que siguen con `withAuth` porque comprueban el rol por dentro.
@@ -26,8 +26,8 @@ const CON_CHEQUEO_INTERNO: Record<string, string> = {
   "team/[id]/route.ts PATCH": 'session.role !== "owner"',
 };
 
-/** GET que exponen secretos y por eso también exigen configurar. */
-const LECTURAS_PROTEGIDAS = ["webhook/route.ts"];
+/** GET que exponen secretos o teléfonos del equipo y por eso también exigen configurar. */
+const LECTURAS_PROTEGIDAS = ["webhook/route.ts", "team-alerts/route.ts"];
 
 function rutas(dir: string): string[] {
   return readdirSync(dir).flatMap((nombre) => {

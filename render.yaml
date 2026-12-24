@@ -93,6 +93,8 @@ services:
       #   value: "on"
       # - key: AUTOMATIZACIONES
       #   value: "on"
+      # - key: AVISOS_EQUIPO
+      #   value: "on"
 
   # 2.0 — El agente, servicio privado sobre la misma base (esquema `nea`).
   # Sin llave de IA: piensa por el CRM con la de Ajustes → IA. Sin disco ni

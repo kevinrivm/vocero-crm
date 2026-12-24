@@ -68,6 +68,7 @@ services:
       AGENDA: ${AGENDA:-}
       ATRIBUCION: ${ATRIBUCION:-}
       AUTOMATIZACIONES: ${AUTOMATIZACIONES:-}
+      AVISOS_EQUIPO: ${AVISOS_EQUIPO:-}
       BOT_API_KEY: ${BOT_API_KEY:-}
       # 2.0 — El cerebro: por defecto, el servicio `nea` de abajo. Con la
       # variable definida pero vacía en el .env, ninguno (bandeja manual).

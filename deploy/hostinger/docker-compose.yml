@@ -90,6 +90,7 @@ services:
       AGENDA: ${AGENDA:-}
       ATRIBUCION: ${ATRIBUCION:-}
       AUTOMATIZACIONES: ${AUTOMATIZACIONES:-}
+      AVISOS_EQUIPO: ${AVISOS_EQUIPO:-}
       # El cerebro: el servicio `nea` de abajo, por la red interna.
       BRAIN_HEALTH_URL: http://nea:8000/health
       BRAIN_DISPATCH_URL: http://nea:8000/vocero/dispatch

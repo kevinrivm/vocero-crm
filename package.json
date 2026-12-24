@@ -31,6 +31,7 @@
     "test:e2e:la-ia-vuelve": "node --env-file=.env scripts/e2e-la-ia-vuelve.mjs",
     "test:e2e:mensaje-eliminado": "node --env-file=.env scripts/e2e-mensaje-eliminado.mjs",
     "test:e2e:laboratorio": "node --env-file=.env scripts/e2e-laboratorio.mjs",
+    "test:e2e:avisos-equipo": "node --env-file=.env scripts/e2e-avisos-equipo.mjs",
     "test:e2e:automatizaciones": "node --env-file=.env scripts/e2e-automatizaciones.mjs",
     "test:e2e:permisos": "node --env-file=.env scripts/e2e-permisos-miembro.mjs",
     "test:e2e:sector": "node --env-file=.env scripts/e2e-sector.mjs",
