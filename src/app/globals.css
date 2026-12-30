@@ -402,6 +402,18 @@
     background-color: var(--cal-off);
   }
 
+  /* Lo que el aviso mínimo aún no deja reservar (de ahora a ahora + N h):
+     el mismo fondo de lo no hábil con un rayado tenue, para distinguirlo de
+     "cerrado" y de un bloqueo (.booking-hatch). */
+  .cal-aviso {
+    background-color: var(--cal-off);
+    background-image: repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--text-3) 14%, transparent) 0 1px,
+      transparent 1px 7px
+    );
+  }
+
   /* 215 — Un bloqueo no es una cita: rayado neutro, legible en ambos temas. */
   .booking-hatch {
     background-color: var(--bg-panel);

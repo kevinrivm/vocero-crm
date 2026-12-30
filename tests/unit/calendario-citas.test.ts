@@ -8,6 +8,7 @@ import {
   layoutOverlaps,
   longDayLabel,
   monthWeeks,
+  noticeBand,
   offHoursBands,
   parseRangeQuery,
   rangeLabel,
@@ -213,6 +214,39 @@ describe("offHoursBands — lo que se sombrea", () => {
 
   it("un día cerrado se sombrea entero", () => {
     expect(offHoursBands(horario, "2026-09-15")).toEqual([{ startMin: 0, endMin: 1440 }]);
+  });
+});
+
+describe("noticeBand — el aviso mínimo que no se puede reservar", () => {
+  // Lunes 16:37 con 2 h de aviso: lo primero reservable es 18:37.
+  const dosHoras = { from: { day: "2026-09-14", minutes: 997 }, to: { day: "2026-09-14", minutes: 1117 } };
+
+  it("hoy: de ahora a ahora + aviso", () => {
+    expect(noticeBand("2026-09-14", dosHoras)).toEqual({ startMin: 997, endMin: 1117 });
+  });
+
+  it("otro día no se toca", () => {
+    expect(noticeBand("2026-09-13", dosHoras)).toBeNull();
+    expect(noticeBand("2026-09-15", dosHoras)).toBeNull();
+  });
+
+  it("un aviso largo cruza días: hasta medianoche, días enteros y el último hasta la hora límite", () => {
+    // Lunes 20:00 con 48 h: hasta el miércoles 20:00.
+    const largo = { from: { day: "2026-09-14", minutes: 1200 }, to: { day: "2026-09-16", minutes: 1200 } };
+    expect(noticeBand("2026-09-14", largo)).toEqual({ startMin: 1200, endMin: 1440 });
+    expect(noticeBand("2026-09-15", largo)).toEqual({ startMin: 0, endMin: 1440 });
+    expect(noticeBand("2026-09-16", largo)).toEqual({ startMin: 0, endMin: 1200 });
+    expect(noticeBand("2026-09-17", largo)).toBeNull();
+  });
+
+  it("si termina justo a medianoche, el día siguiente queda libre", () => {
+    const aMedianoche = { from: { day: "2026-09-14", minutes: 1320 }, to: { day: "2026-09-15", minutes: 0 } };
+    expect(noticeBand("2026-09-14", aMedianoche)).toEqual({ startMin: 1320, endMin: 1440 });
+    expect(noticeBand("2026-09-15", aMedianoche)).toBeNull();
+  });
+
+  it("sin aviso (0 h) no hay franja", () => {
+    expect(noticeBand("2026-09-14", null)).toBeNull();
   });
 });
 

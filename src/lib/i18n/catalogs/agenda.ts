@@ -40,7 +40,10 @@ export const es = {
   "Pide el rango con from y to juntos (AAAA-MM-DD)": "Pide el rango con from y to juntos (AAAA-MM-DD)",
   "Fechas inválidas: usa el formato AAAA-MM-DD": "Fechas inválidas: usa el formato AAAA-MM-DD",
   "La fecha inicial va antes que la final": "La fecha inicial va antes que la final",
-  "El rango máximo es de {v0} días": "El rango máximo es de {v0} días"
+  "El rango máximo es de {v0} días": "El rango máximo es de {v0} días",
+  "Mostrar aviso mínimo": "Mostrar aviso mínimo",
+  "Aviso mínimo": "Aviso mínimo",
+  "Aviso mínimo: ya no se puede reservar": "Aviso mínimo: ya no se puede reservar"
 } as const;
 export const ptBR: Record<keyof typeof es, string> = {
   "Nada agendado del {v0}": "Nenhum agendamento em {v0}",
@@ -83,5 +86,8 @@ export const ptBR: Record<keyof typeof es, string> = {
   "Pide el rango con from y to juntos (AAAA-MM-DD)": "Informe o intervalo com from e to juntos (AAAA-MM-DD)",
   "Fechas inválidas: usa el formato AAAA-MM-DD": "Datas inválidas: use o formato AAAA-MM-DD",
   "La fecha inicial va antes que la final": "A data inicial deve ser anterior à final",
-  "El rango máximo es de {v0} días": "O intervalo máximo é de {v0} dias"
+  "El rango máximo es de {v0} días": "O intervalo máximo é de {v0} dias",
+  "Mostrar aviso mínimo": "Exibir antecedência mínima",
+  "Aviso mínimo": "Antecedência mínima",
+  "Aviso mínimo: ya no se puede reservar": "Antecedência mínima: não é mais possível agendar"
 };

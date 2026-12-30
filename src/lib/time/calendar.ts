@@ -401,6 +401,33 @@ export function offHoursBands(
   return out;
 }
 
+/** Un instante como lo dice el reloj del negocio (ver `wallClock`). */
+export type WallClock = { day: string; minutes: number };
+
+/**
+ * La ventana del aviso mínimo: de "ahora" a "ahora + minNoticeHours", en la
+ * hora del negocio. Ahí la disponibilidad no ofrece ni deja reservar nada
+ * (`server/agenda/availability.ts`), así que el calendario la sombrea.
+ */
+export type NoticeWindow = { from: WallClock; to: WallClock };
+
+/**
+ * El tramo de ese día que cae dentro del aviso mínimo, o `null`. El aviso
+ * puede llegar a 72 h, así que cruza días: el primero va de "ahora" a la
+ * medianoche, los de en medio son enteros y el último va hasta la hora límite.
+ */
+export function noticeBand(
+  iso: string,
+  notice: NoticeWindow | null
+): { startMin: number; endMin: number } | null {
+  if (!notice) return null;
+  const { from, to } = notice;
+  if (iso < from.day || iso > to.day) return null;
+  const startMin = iso === from.day ? from.minutes : 0;
+  const endMin = iso === to.day ? to.minutes : 1440;
+  return endMin > startMin ? { startMin, endMin } : null;
+}
+
 /** "GMT-6", "GMT+5:30", "GMT": el desfase de la zona del negocio ahora. */
 export function tzOffsetLabel(tz: string, at: Date = new Date()): string {
   // `tzOffsetMinutes` compara contra un instante sin milisegundos: con el

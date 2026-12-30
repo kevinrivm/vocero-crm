@@ -27,6 +27,7 @@ import {
   workingBands,
   type CalendarView,
   type DateRange,
+  type NoticeWindow,
 } from "@/lib/time/calendar";
 import { addDaysISO, dayIsoInTz } from "@/lib/time/slots";
 import type { WeeklyHours } from "@/server/agenda/settings";
@@ -53,6 +54,7 @@ import { TimeGrid } from "./time-grid";
 const VIEW_KEY = "vocero:citas:vista";
 const CANCELLED_KEY = "vocero:citas:canceladas";
 const TESTS_KEY = "vocero:citas:pruebas";
+const NOTICE_KEY = "vocero:citas:aviso-minimo";
 
 /** Una ráfaga de eventos SSE (una cita y su enlace) se paga con UNA consulta. */
 const SSE_COALESCE_MS = 250;
@@ -90,12 +92,15 @@ export function BookingsClient({
   initialListTo,
   timezone: initialTimezone,
   weeklyHours: initialWeeklyHours,
+  minNoticeHours: initialMinNoticeHours,
 }: {
   initialView: CalendarView | null;
   initialDate: string;
   initialListTo: string | null;
   timezone: string;
   weeklyHours: WeeklyHours;
+  /** Horas de aviso mínimo: de ahora a ahora + esto no se puede reservar. */
+  minNoticeHours: number;
 }) {
   const { t: tr } = useI18n();
 
@@ -108,6 +113,8 @@ export function BookingsClient({
         ? {
             cancelled: readPref(CANCELLED_KEY) === "1",
             tests: readPref(TESTS_KEY) === "1",
+            // Encendido salvo que alguien lo haya apagado.
+            notice: readPref(NOTICE_KEY) !== "0",
             view: initialView ?? vistaGuardada(),
           }
         : null,
@@ -125,6 +132,7 @@ export function BookingsClient({
   const [listTo, setListTo] = useState<string | null>(initialListTo);
   const [timezone, setTimezone] = useState(initialTimezone);
   const [weeklyHours, setWeeklyHours] = useState(initialWeeklyHours);
+  const [minNoticeHours, setMinNoticeHours] = useState(initialMinNoticeHours);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Cargando = el rango visible aún no llega (derivado) o una recarga en curso.
   const [recargando, setRecargando] = useState(false);
@@ -133,6 +141,8 @@ export function BookingsClient({
   const [testsElegido, setShowTests] = useState<boolean | null>(null);
   const showCancelled = cancelledElegido ?? inicio?.cancelled ?? false;
   const showTests = testsElegido ?? inicio?.tests ?? false;
+  const [noticeElegido, setShowNotice] = useState<boolean | null>(null);
+  const showNotice = noticeElegido ?? inicio?.notice ?? true;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Booking | null>(null);
   const [blockDraft, setBlockDraft] = useState<{ day: string; time: string } | null>(null);
@@ -158,6 +168,7 @@ export function BookingsClient({
           bookings: Booking[];
           timezone: string;
           weeklyHours: WeeklyHours;
+          minNoticeHours?: number;
           truncated?: boolean;
         } | null)
       : null;
@@ -171,6 +182,8 @@ export function BookingsClient({
     setFallo(null);
     setTimezone(data.timezone);
     setWeeklyHours(data.weeklyHours);
+    // Si cambian el aviso en Ajustes, la franja se ajusta al siguiente refresco.
+    if (typeof data.minNoticeHours === "number") setMinNoticeHours(data.minNoticeHours);
     setLoaded({ key, bookings: data.bookings, truncated: Boolean(data.truncated) });
   }, []);
 
@@ -219,6 +232,18 @@ export function BookingsClient({
 
   const today = now === null ? null : dayIsoInTz(new Date(now), timezone);
   const nowMinutes = now === null ? 0 : wallClock(new Date(now), timezone).minutes;
+  // Lo que la disponibilidad todavía no ofrece por el aviso mínimo: se mueve
+  // con el reloj, igual que la línea de "ahora".
+  const noticeWindow = useMemo<NoticeWindow | null>(
+    () =>
+      now === null || minNoticeHours <= 0
+        ? null
+        : {
+            from: wallClock(new Date(now), timezone),
+            to: wallClock(new Date(now + minNoticeHours * 3_600_000), timezone),
+          },
+    [now, minNoticeHours, timezone]
+  );
 
   const all = useMemo(() => loaded?.bookings ?? [], [loaded]);
   const visible = useMemo(
@@ -373,6 +398,12 @@ export function BookingsClient({
             timezone={timezone}
             showCancelled={showCancelled}
             showTests={showTests}
+            hasNotice={minNoticeHours > 0}
+            showNotice={showNotice}
+            onShowNotice={(next) => {
+              setShowNotice(next);
+              writePref(NOTICE_KEY, next ? "1" : "0");
+            }}
             onShowCancelled={(next) => {
               setShowCancelled(next);
               writePref(CANCELLED_KEY, next ? "1" : "0");
@@ -413,6 +444,7 @@ export function BookingsClient({
                 weeklyHours={weeklyHours}
                 today={today}
                 nowMinutes={nowMinutes}
+                notice={showNotice ? noticeWindow : null}
                 tzLabel={tzOffsetLabel(timezone, new Date(now ?? Date.parse(`${anchor}T12:00:00Z`)))}
                 selectedId={selectedId}
                 ready={ready}
@@ -484,6 +516,9 @@ function StatusBar({
   timezone,
   showCancelled,
   showTests,
+  hasNotice,
+  showNotice,
+  onShowNotice,
   onShowCancelled,
   onShowTests,
 }: {
@@ -491,6 +526,10 @@ function StatusBar({
   timezone: string;
   showCancelled: boolean;
   showTests: boolean;
+  /** Solo hay franja que mostrar si el negocio pide aviso mínimo. */
+  hasNotice: boolean;
+  showNotice: boolean;
+  onShowNotice: (next: boolean) => void;
   onShowCancelled: (next: boolean) => void;
   onShowTests: (next: boolean) => void;
 }) {
@@ -524,6 +563,17 @@ function StatusBar({
               onCheckedChange={onShowTests}
             />
             <span>{tr("Mostrar pruebas")}{counts.tests > 0 ? ` (${counts.tests})` : ""}</span>
+          </div>
+        )}
+        {hasNotice && (
+          <div className="flex items-center gap-2">
+            <Switch
+              size="sm"
+              checked={showNotice}
+              label={tr("Mostrar aviso mínimo")}
+              onCheckedChange={onShowNotice}
+            />
+            <span>{tr("Mostrar aviso mínimo")}</span>
           </div>
         )}
         <div className="flex items-center gap-2">
