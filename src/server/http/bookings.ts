@@ -13,7 +13,8 @@ import { bookingErrorResponse, bookingPayload } from "@/server/agenda/http";
  * 215 — Con `?from=AAAA-MM-DD&to=AAAA-MM-DD` (días del negocio, inclusivos,
  * máximo 92), TODAS las citas de ese rango para el calendario, en orden, más
  * lo que la pantalla necesita para pintarlas: `timezone`, `weeklyHours`,
- * `range` y `truncated` (tope de seguridad de 3 000).
+ * `minNoticeHours` (para sombrear lo que aún no se puede reservar), `range` y
+ * `truncated` (tope de seguridad de 3 000).
  *
  * Sin parámetros responde EXACTAMENTE lo de siempre (`{ bookings }`, las
  * últimas 200): es lo que leen los guiones E2E de 015. Un rango que no cuadra
@@ -40,6 +41,7 @@ export const GET = conSesion(async (session, req: Request) => {
     bookings,
     timezone: settings.timezone,
     weeklyHours: settings.weeklyHours,
+    minNoticeHours: settings.minNoticeHours,
     range: query.range,
     truncated,
   });

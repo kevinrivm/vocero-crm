@@ -9,9 +9,11 @@ import {
   dayHeading,
   hhmm,
   layoutOverlaps,
+  noticeBand,
   offHoursBands,
   workingBands,
   type DaySegment,
+  type NoticeWindow,
 } from "@/lib/time/calendar";
 import type { WeeklyHours } from "@/server/agenda/settings";
 import { cn } from "@/lib/utils";
@@ -20,7 +22,8 @@ import { bookingTitle, bookingTone, hasDeliveryIssue, type Booking } from "./boo
 /**
  * 215 — La rejilla de horas de las vistas Día y Semana, como Google Calendar:
  * cada cita ocupa el alto de su duración, lo que se solapa se reparte el
- * ancho, lo no hábil se sombrea y una línea marca la hora actual.
+ * ancho, lo no hábil se sombrea, lo que el aviso mínimo aún no deja reservar
+ * se raya y una línea marca la hora actual.
  *
  * Todo en la zona del negocio: el día y el minuto de cada cita los decide
  * `bookingSegments`, no el reloj del navegador.
@@ -42,6 +45,7 @@ export function TimeGrid({
   weeklyHours,
   today,
   nowMinutes,
+  notice,
   tzLabel,
   selectedId,
   ready,
@@ -55,6 +59,8 @@ export function TimeGrid({
   weeklyHours: WeeklyHours;
   today: string;
   nowMinutes: number;
+  /** El aviso mínimo (de ahora a ahora + N h), o null si no hay. */
+  notice: NoticeWindow | null;
   /** "GMT-6": la esquina dice en qué hora está pintada la rejilla. */
   tzLabel: string;
   selectedId: string | null;
@@ -160,6 +166,7 @@ export function TimeGrid({
             placed={byDay.get(day) ?? []}
             weeklyHours={weeklyHours}
             nowMinutes={day === today ? nowMinutes : null}
+            notice={noticeBand(day, notice)}
             narrow={multi}
             selectedId={selectedId}
             onSelect={onSelect}
@@ -176,6 +183,7 @@ function DayColumn({
   placed,
   weeklyHours,
   nowMinutes,
+  notice,
   narrow,
   selectedId,
   onSelect,
@@ -185,12 +193,16 @@ function DayColumn({
   placed: Placed[];
   weeklyHours: WeeklyHours;
   nowMinutes: number | null;
+  /** El tramo de ESTE día dentro del aviso mínimo. */
+  notice: { startMin: number; endMin: number } | null;
   /** Columna de semana: en el celular mide ~90 px. */
   narrow: boolean;
   selectedId: string | null;
   onSelect: (b: Booking) => void;
   onEmptySlot: (day: string, time: string) => void;
 }) {
+  const { t: tr } = useI18n();
+
   return (
     <div
       data-day={day}
@@ -212,6 +224,24 @@ function DayColumn({
           style={{ top: (b.startMin / 60) * HOUR_PX + 1, height: ((b.endMin - b.startMin) / 60) * HOUR_PX - 1 }}
         />
       ))}
+
+      {notice && (
+        <div
+          data-aviso-minimo
+          aria-hidden
+          className="cal-aviso pointer-events-none absolute inset-x-0 overflow-hidden"
+          style={{
+            top: (notice.startMin / 60) * HOUR_PX + 1,
+            height: ((notice.endMin - notice.startMin) / 60) * HOUR_PX - 1,
+          }}
+        >
+          {notice.endMin - notice.startMin >= 30 && (
+            <span className="block truncate px-1.5 pt-0.5 text-[10.5px] text-text-3">
+              {narrow ? tr("Aviso mínimo") : tr("Aviso mínimo: ya no se puede reservar")}
+            </span>
+          )}
+        </div>
+      )}
 
       {placed.map((p) => (
         <EventBlock

@@ -14,7 +14,8 @@
  *  - bloquear tocando un hueco vacío, en la hora del negocio (fallo 1);
  *  - un evento SSE refresca la vista sin pedir disponibilidad (fallo 3);
  *  - las citas del Laboratorio (`is_test`) ocultas por defecto;
- *  - en el celular abre en «Día» y no desborda a lo ancho.
+ *  - en el celular abre en «Día» y no desborda a lo ancho;
+ *  - el aviso mínimo (de ahora a ahora + N h) se raya en la hora del negocio.
  * Con la agenda apagada, comprueba que la pantalla y la API son 404.
  *
  * Uso: node --env-file=.env scripts/e2e-calendario.mjs (pnpm test:e2e:calendario)
@@ -126,6 +127,7 @@ async function api(path, opts = {}) {
 const created = []; // citas y bloqueos de esta corrida, para cancelarlos al final
 let sql = null;
 let testBookingId = null;
+let avisoTocado = false; // la sección del aviso mínimo lo cambia: se deja en 0 al final
 
 async function main() {
   console.log("== Setup: login ==");
@@ -492,6 +494,82 @@ async function main() {
   );
   await movil.close();
   await page.close();
+
+  console.log("\n== Aviso mínimo: de ahora a ahora + N h se raya como no reservable ==");
+  avisoTocado = true;
+  const AVISO_H = 3;
+  const conAviso = await api("/api/calendar/settings", { method: "PUT", body: { minNoticeHours: AVISO_H } });
+  ok(`aviso mínimo de ${AVISO_H} h`, conAviso.status < 400, `status=${conAviso.status}`);
+  const hoyNegocio = dayIn(Date.now());
+  const rangoHoy = await api(`/api/bookings?from=${hoyNegocio}&to=${hoyNegocio}`);
+  ok("la API por rango dice el aviso mínimo", rangoHoy.json?.minNoticeHours === AVISO_H, `minNoticeHours=${rangoHoy.json?.minNoticeHours}`);
+
+  const ap = await ctx.newPage();
+  await ap.goto(`${BASE}/bookings?vista=dia&fecha=${hoyNegocio}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  const franja = ap.locator(`[data-day="${hoyNegocio}"] [data-aviso-minimo]`);
+  ok("hoy hay una franja de aviso mínimo", await until(async () => (await franja.count()) === 1, 30000));
+  // Lo que debe medir, en la hora del NEGOCIO (el navegador está en Tokio).
+  const ahoraMin = (() => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", { timeZone: TZ_NEGOCIO, hour12: false, hour: "2-digit", minute: "2-digit" })
+        .formatToParts(new Date())
+        .map((x) => [x.type, x.value])
+    );
+    return (+p.hour % 24) * 60 + +p.minute;
+  })();
+  const finMin = Math.min(ahoraMin + AVISO_H * 60, 1440);
+  const medida = await ap.evaluate((day) => {
+    const colEl = document.querySelector(`[data-day="${day}"]`);
+    const el = colEl?.querySelector("[data-aviso-minimo]");
+    if (!colEl || !el) return null;
+    const c = colEl.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { top: r.top - c.top, height: r.height };
+  }, hoyNegocio);
+  const topEsperado = (ahoraMin / 60) * HOUR_PX;
+  const altoEsperado = ((finMin - ahoraMin) / 60) * HOUR_PX;
+  // Holgura de ~2 min de reloj entre la medida y el cálculo.
+  ok(
+    "empieza en «ahora» (hora del negocio)",
+    medida && Math.abs(medida.top - topEsperado) <= 3,
+    `top=${medida?.top} esperado≈${topEsperado}`
+  );
+  ok(
+    `mide ${AVISO_H} h (o hasta medianoche)`,
+    medida && Math.abs(medida.height - altoEsperado) <= 3,
+    `alto=${medida?.height} esperado≈${altoEsperado}`
+  );
+
+  const lejos = addDays(hoyNegocio, 5);
+  await ap.goto(`${BASE}/bookings?vista=dia&fecha=${lejos}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await until(async () => (await ap.locator(`[data-day="${lejos}"]`).count()) === 1, 30000);
+  ok("un día fuera del aviso no se raya", (await ap.locator("[data-aviso-minimo]").count()) === 0);
+
+  // El interruptor «Mostrar aviso mínimo», como «Mostrar canceladas»: quita la
+  // franja de la vista y el navegador lo recuerda.
+  await ap.goto(`${BASE}/bookings?vista=dia&fecha=${hoyNegocio}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  const interruptor = ap.getByRole("switch", { name: "Mostrar aviso mínimo" });
+  ok("con aviso hay interruptor «Mostrar aviso mínimo», encendido", await until(async () =>
+    (await interruptor.count()) === 1 && (await interruptor.getAttribute("aria-checked")) === "true", 30000));
+  await interruptor.click();
+  ok("apagarlo quita la franja", await until(async () => (await franja.count()) === 0, 10000));
+  await ap.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+  await until(async () => (await interruptor.count()) === 1, 30000);
+  await sleep(500);
+  ok(
+    "al recargar sigue apagado (se recuerda)",
+    (await interruptor.getAttribute("aria-checked")) === "false" && (await franja.count()) === 0
+  );
+  await interruptor.click();
+  ok("encenderlo la vuelve a mostrar", await until(async () => (await franja.count()) === 1, 10000));
+
+  await api("/api/calendar/settings", { method: "PUT", body: { minNoticeHours: 0 } });
+  await ap.goto(`${BASE}/bookings?vista=dia&fecha=${hoyNegocio}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await until(async () => (await ap.locator(`[data-day="${hoyNegocio}"]`).count()) === 1, 30000);
+  await sleep(500);
+  ok("sin aviso (0 h) no hay franja", (await ap.locator("[data-aviso-minimo]").count()) === 0);
+  ok("…ni interruptor, porque no hay nada que ocultar", (await interruptor.count()) === 0);
+  await ap.close();
 }
 
 try {
@@ -501,6 +579,7 @@ try {
   console.log(`  FAIL excepción: ${err?.stack ?? err}`);
 } finally {
   // Deja la agenda como estaba: lo creado se cancela y la cita de prueba se va.
+  if (avisoTocado) await api("/api/calendar/settings", { method: "PUT", body: { minNoticeHours: 0 } });
   await Promise.all(created.map((id) => api(`/api/bookings/${id}`, { method: "PATCH", body: { action: "cancel" } })));
   if (sql && testBookingId) await sql`delete from booking where id = ${testBookingId}`;
   await sql?.end();

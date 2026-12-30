@@ -50,6 +50,7 @@ export default async function BookingsPage({
       }
       timezone={settings.timezone}
       weeklyHours={settings.weeklyHours}
+      minNoticeHours={settings.minNoticeHours}
     />
   );
 }
